@@ -4,6 +4,18 @@ What changes when you move between versions: migrations to apply,
 settings that appear, and behaviour that is different afterwards.
 Newest first.
 
+## 0.11.1 — connecting MCP clients after an upgrade (1 Dec 2026)
+
+`./deploy/trace upgrade`. No migration. The proxy is re-created (a
+second or two without the interface) so that it serves the certificate
+of its own authority at `/trace-ca.crt`.
+
+If a client connected on 0.11.0 fails with "not signed by an authority
+this bridge trusts": Settings → Integrations → **Connect again** on that
+connection, run the new command (it now carries the certificate), and
+restart the client. Connections that show "Never connected" are
+leftovers and can be revoked.
+
 ## 0.11.0 — connecting MCP clients (30 Nov 2026)
 
 ### Apply

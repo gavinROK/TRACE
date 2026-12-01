@@ -53,6 +53,8 @@ services:
       # Where the outside world reaches this API: behind the front end, under /trace-api.
       # MCP clients are told this address; port 4000 is never published.
       TRACE_PUBLIC_API_URL: ${TRACE_PUBLIC_ORIGIN:-https://localhost:8443}/trace-api
+      # "internal": the proxy signs its certificate with an authority of its own, which MCP clients must be given.
+      TRACE_TLS_MODE: ${TRACE_TLS:-internal}
       # "off": the shared service token is not honoured — every program has its own connection.
       TRACE_MCP_SHARED_TOKEN: ${TRACE_MCP_SHARED_TOKEN:-on}
       TRACE_WEBAUTHN_RP_ID: ${TRACE_HOSTNAME:-localhost}
@@ -94,6 +96,9 @@ services:
     environment:
       TRACE_HOSTNAME: ${TRACE_HOSTNAME:-localhost}
       TRACE_TLS: ${TRACE_TLS:-internal}
+      # The Caddyfile is mounted, and a running proxy does not notice that it changed. Its digest is
+      # part of this container's definition so that `up` and `upgrade` re-create the proxy when it does.
+      TRACE_CADDYFILE_DIGEST: ${TRACE_CADDYFILE_DIGEST:-}
     ports:
       - "${TRACE_BIND:-0.0.0.0}:${TRACE_HTTPS_PORT:-8443}:8443"
     volumes:

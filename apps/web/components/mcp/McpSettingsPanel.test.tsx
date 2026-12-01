@@ -69,6 +69,17 @@ describe("McpSettingsPanel", () => {
     expect(await commandShown()).toContain("'http://localhost:4000'");
   });
 
+  it("offers no command when the installation signs its own certificate and that certificate cannot be read", async () => {
+    // A command without the certificate would only work on a computer that already trusts the authority some other way.
+    const api = setup({ statusOver: { ownAuthority: true } });
+    api.on(`POST ${ORG}/mcp-connections`, { connection: connection(), setupCode: CODE, setupCodeExpiresAt: "2026-11-30T17:15:00Z" });
+    await userEvent.click(await screen.findByRole("button", { name: "Connect a client" }));
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Continue" }));
+    expect(await screen.findByText("This installation's certificate could not be read")).toBeInTheDocument();
+    expect(screen.getByText(/deploy\/trace up/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Command to run")).not.toBeInTheDocument();
+  });
+
   it("asks for more access only when it is chosen, and says what proposing means", async () => {
     const api = setup();
     api.on(`POST ${ORG}/mcp-connections`, { connection: connection({ clientType: "claude-code", capabilities: ["read", "history", "probe", "propose"] }), setupCode: CODE, setupCodeExpiresAt: "x" });

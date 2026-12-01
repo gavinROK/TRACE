@@ -76,7 +76,7 @@ export function diagnoseTransport(error: unknown, apiUrl: string, hasCa: boolean
       summary: `The certificate ${host} presented is not signed by an authority this bridge trusts (${code}).`,
       advice: hasCa
         ? `The certificate authority saved for this connection does not match what the server presents now — it may have been re-created. ${RECONNECT}`
-        : `TRACE is using its own certificate authority, and this bridge has not been given it. ${RECONNECT}`,
+        : `TRACE is using its own certificate authority, and this connection was made without it. In TRACE, use Connect again on this connection (Settings → Integrations) and run the command it shows: the command carries the certificate. If that command has no certificate in it either, restart TRACE's proxy first (./deploy/trace up on the server).`,
     };
   }
   const detail = error instanceof Error ? error.message : String(error);

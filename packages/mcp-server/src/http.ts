@@ -48,7 +48,11 @@ const MAX_RESPONSE_BYTES = 32 * 1024 * 1024;
 
 export function createHttpFetch(options: HttpFetchOptions = {}): FetchLike {
   // Read once: a missing or unreadable file is a configuration problem to report now, not on the first request.
-  const ca = options.caFile ? [...rootCertificates, readFileSync(options.caFile, "utf8")] : undefined;
+  // Always stated: the authorities Node ships with, plus the one kept with this connection. Never whatever the
+  // process happens to have been told to trust (NODE_EXTRA_CA_CERTS, the system store) — a terminal has those
+  // and the application that later starts this bridge does not, so a connection made by leaning on them would
+  // work once, in the terminal, and then fail where it is used.
+  const ca = options.caFile ? [...rootCertificates, readFileSync(options.caFile, "utf8")] : [...rootCertificates];
   const timeoutMs = options.timeoutMs ?? 30_000;
 
   return (url, init = {}) =>

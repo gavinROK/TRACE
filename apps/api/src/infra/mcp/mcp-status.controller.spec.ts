@@ -24,6 +24,15 @@ describe("McpStatusController", () => {
     expect(controllerWith().controller.getStatus(req("user:u1")).publicApiUrl).toBeNull();
   });
 
+  it("says whether the installation signs its certificate with an authority of its own — or that the deployment does not say", () => {
+    process.env.TRACE_TLS_MODE = "internal";
+    expect(controllerWith().controller.getStatus(req("user:u1")).ownAuthority).toBe(true);
+    process.env.TRACE_TLS_MODE = "/certs/fullchain.pem /certs/privkey.pem";
+    expect(controllerWith().controller.getStatus(req("user:u1")).ownAuthority).toBe(false);
+    delete process.env.TRACE_TLS_MODE;
+    expect(controllerWith().controller.getStatus(req("user:u1")).ownAuthority).toBeNull();
+  });
+
   it("reports the bridge this server hands out, and says so when none has been built", () => {
     expect(controllerWith().controller.getStatus(req("user:u1")).bridge).toMatchObject({ version: "0.11.0", minimumSupported: "0.11.0" });
     expect(controllerWith(null).controller.getStatus(req("user:u1")).bridge).toBeNull();

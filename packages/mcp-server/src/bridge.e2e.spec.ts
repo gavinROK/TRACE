@@ -165,6 +165,18 @@ describeWithTls("the bridge, over real TLS to an installation with its own certi
     expect(output()).not.toContain(TOKEN);
   });
 
+  it("keeps with the connection the authorities this terminal's Node was told to trust, so that it works where the client starts it", async () => {
+    // No --cacert: only the variable a terminal might have, and a desktop application starting the bridge would not.
+    expect(await run(["connect", "--url", api, "--code", "tsc_good-code-for-this-test", "--client", "none"], io, { ...runtime(), env: { NODE_EXTRA_CA_CERTS: caFile } })).toBe(0);
+    expect(output()).toContain("NODE_EXTRA_CA_CERTS");
+    const dir = connectionDir();
+    expect(readFileSync(join(dir, "ca.crt"), "utf8")).toBe(readFileSync(caFile, "utf8"));
+    expect(JSON.parse(readFileSync(join(dir, "connection.json"), "utf8"))).toMatchObject({ caFile: "ca.crt" });
+    // And from then on it needs nothing from its surroundings.
+    lines = [];
+    expect(await run(["check", "--dir", dir], io, runtime())).toBe(0);
+  });
+
   it("refuses to talk to a server whose certificate it was not given the authority for — and says that is the problem", async () => {
     expect(await run(["connect", "--url", api, "--code", "tsc_good-code-for-this-test", "--client", "none"], io, runtime())).toBe(1);
     expect(output()).toMatch(/not signed by an authority this bridge trusts/);

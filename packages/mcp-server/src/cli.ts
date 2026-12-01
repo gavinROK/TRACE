@@ -129,8 +129,15 @@ async function connect(flags: Flags, io: Io, runtime: Runtime): Promise<number> 
   }
   const apiUrl = trimSlashes(rawUrl);
   assertAcceptableAddress(apiUrl);
-  const cacert = text(flags, "cacert");
+  let cacert = text(flags, "cacert");
   if (cacert && !existsSync(cacert)) throw new ConfigurationError(`--cacert names a file that is not there (${cacert}).`);
+  // Not given one, but this terminal's Node was told to trust extra authorities: they are kept with the
+  // connection, and said so — the application that starts this bridge later will not have that variable.
+  const ambient = runtime.env.NODE_EXTRA_CA_CERTS;
+  if (!cacert && ambient && existsSync(ambient)) {
+    cacert = ambient;
+    io.out(`Using the certificate authorities this terminal trusts (NODE_EXTRA_CA_CERTS); they are kept with the connection.`);
+  }
   const told = text(flags, "dir");
   // A setup code works once. Whatever could stop the connection being kept is found out before it is spent.
   ensureDirectory(told ? resolve(told) : installationDirectory(apiUrl, runtime.home));

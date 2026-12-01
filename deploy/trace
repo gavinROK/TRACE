@@ -38,7 +38,10 @@ load() {
   [ -f "$ENV_FILE" ] || die "not initialised — run: $0 init"
   for f in postgres_password trace_master_key mcp_service_token; do [ -s "$SECRETS/$f" ] || die "missing secret $SECRETS/$f — run: $0 init"; done
   export TRACE_PROJECT TRACE_VERSION TRACE_HOSTNAME TRACE_HTTPS_PORT TRACE_BIND TRACE_TLS TRACE_UID TRACE_GID TRACE_SECRETS_DIR TRACE_CERTS_DIR TRACE_PUBLIC_ORIGIN TRACE_DISCOVERY_SCOPES TRACE_MCP_SHARED_TOKEN
+  export TRACE_CADDYFILE_DIGEST
   TRACE_DISCOVERY_SCOPES="$(setting TRACE_DISCOVERY_SCOPES "")"
+  # Changes when the proxy's configuration does, so that compose re-creates the proxy (see docker-compose.yml).
+  TRACE_CADDYFILE_DIGEST="$(sha256 "$HERE/Caddyfile")"
   # An install made before connections existed has no such line: its shared token keeps working until it is switched off.
   TRACE_MCP_SHARED_TOKEN="$(setting TRACE_MCP_SHARED_TOKEN on)"
   TRACE_PROJECT="$(setting TRACE_PROJECT trace-server)"

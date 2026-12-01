@@ -303,6 +303,7 @@ function ConnectDialog({ open, status, organizationId, environments, environment
  */
 function CommandDialog({ setup, status, organizationId, pollMs, onClose, onChanged, title }: { setup: McpSetup | null; status: McpStatus; organizationId: string; pollMs: number; onClose: () => void; onChanged: () => Promise<void>; title: string }) {
   const [command, setCommand] = useState<string | null | undefined>(undefined);
+  const [authorityMissing, setAuthorityMissing] = useState(false);
   const [usesOwnAuthority, setUsesOwnAuthority] = useState(false);
   const [copied, setCopied] = useState(false);
   const [connection, setConnection] = useState<McpConnection | null>(null);
@@ -318,6 +319,14 @@ function CommandDialog({ setup, status, organizationId, pollMs, onClose, onChang
     void mcpApi.certificateAuthority().then((caPem) => {
       if (!current) return;
       setUsesOwnAuthority(Boolean(caPem));
+      // An installation with its own authority, whose certificate cannot be read: a command without it would
+      // fail on any computer that has not been told to trust that authority some other way — so none is shown.
+      const missing = Boolean(status.ownAuthority) && !caPem;
+      setAuthorityMissing(missing);
+      if (missing) {
+        setCommand(null);
+        return;
+      }
       setCommand(buildConnectCommand(status, { apiUrl: status.publicApiUrl ?? apiAddressInUse(), setupCode, clientType, caPem }));
     });
     return () => {
@@ -365,6 +374,10 @@ function CommandDialog({ setup, status, organizationId, pollMs, onClose, onChang
           </p>
           {command === undefined ? (
             <Loading className="py-4" label="Preparing the command…" />
+          ) : authorityMissing ? (
+            <Banner tone="danger" title="This installation's certificate could not be read">
+              TRACE here signs its own certificate, and a client has to be given it — but the proxy is not serving it at /trace-ca.crt. On the server, run <span className="font-mono">./deploy/trace up</span> (it restarts the proxy with its current configuration), then use Connect again. No command is shown, because one without the certificate would not work.
+            </Banner>
           ) : command === null ? (
             <Banner tone="danger" title="The command could not be prepared">This installation&apos;s address contains characters that cannot be used safely in a command. Check TRACE_HOSTNAME on the server.</Banner>
           ) : (

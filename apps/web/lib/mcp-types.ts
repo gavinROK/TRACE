@@ -14,6 +14,8 @@ export interface McpStatus {
   readOnly: boolean;
   /** Where the outside world reaches this API, when the deployment states it. */
   publicApiUrl: string | null;
+  /** The installation signs its certificate with an authority of its own. Null: the deployment does not say. */
+  ownAuthority?: boolean | null;
   server: { version: string };
   /** The bridge this server hands out. Null: none has been built on it. */
   bridge: BridgeManifest | null;

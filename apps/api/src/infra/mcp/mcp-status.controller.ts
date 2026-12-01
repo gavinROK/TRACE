@@ -18,6 +18,12 @@ export interface McpStatus {
    * which is by definition one that works from outside.
    */
   publicApiUrl: string | null;
+  /**
+   * Whether this installation's certificate is signed by an authority of its own (the container deployment's
+   * default), which an MCP client must be given. Null when the deployment does not say — the API run from
+   * source. The interface must not hand out a command without that authority's certificate when this is true.
+   */
+  ownAuthority: boolean | null;
   server: { version: string };
   /** The bridge this server hands out. Null: none has been built here. */
   bridge: (BridgeManifest & { minimumSupported: string }) | null;
@@ -49,6 +55,7 @@ export class McpStatusController {
       serviceTokenConfigured: Boolean(sharedTokenInUse()),
       readOnly: process.env.TRACE_MCP_READ_ONLY === "true",
       publicApiUrl,
+      ownAuthority: process.env.TRACE_TLS_MODE ? process.env.TRACE_TLS_MODE.trim() === "internal" : null,
       server: { version: serverVersion() },
       bridge: manifest ? { ...manifest, minimumSupported: MINIMUM_BRIDGE } : null,
       commands: CONNECT_COMMANDS,

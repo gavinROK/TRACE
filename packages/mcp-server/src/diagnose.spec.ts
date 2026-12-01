@@ -18,7 +18,7 @@ describe("telling failures apart", () => {
 
   it("an untrusted certificate is a TLS problem, and the advice depends on whether an authority was supplied", () => {
     for (const code of ["SELF_SIGNED_CERT_IN_CHAIN", "UNABLE_TO_VERIFY_LEAF_SIGNATURE", "DEPTH_ZERO_SELF_SIGNED_CERT", "UNABLE_TO_GET_ISSUER_CERT_LOCALLY"]) expect(transport(code).kind).toBe("tls");
-    expect(transport("SELF_SIGNED_CERT_IN_CHAIN").advice).toMatch(/has not been given it/);
+    expect(transport("SELF_SIGNED_CERT_IN_CHAIN").advice).toMatch(/was made without it.*Connect again.*carries the certificate/);
     expect(diagnoseTransport(new TransportError("x", "SELF_SIGNED_CERT_IN_CHAIN", API), API, true).advice).toMatch(/does not match what the server presents now/);
   });
 

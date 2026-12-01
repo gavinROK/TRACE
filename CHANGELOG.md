@@ -3,6 +3,31 @@
 Notable changes, newest first. TRACE is pre-1.0: a minor version may
 need upgrade steps, which are in `docs/UPGRADING.md`.
 
+## 0.11.1
+
+### Fixed
+
+- **An install upgraded to 0.11.0 handed out a connect command without
+  its certificate.** The proxy kept running its previous configuration
+  after the upgrade, so it did not serve `/trace-ca.crt`; the interface
+  could not read the certificate and quietly offered the command meant
+  for publicly trusted certificates. The proxy is now re-created whenever
+  its configuration changes, and the interface shows no command — and
+  says why — when an installation that signs its own certificate cannot
+  supply it.
+- **A connection could be made in a terminal and then fail in Claude
+  Desktop** with "not signed by an authority this bridge trusts". The
+  bridge leaned on whatever the terminal's Node had been told to trust
+  (`NODE_EXTRA_CA_CERTS`), which the application starting it later does
+  not have. A connection now carries its own trust: those authorities
+  are kept with it when it is made, and the bridge uses nothing from its
+  surroundings afterwards — so `check` in a terminal and the client see
+  the same thing.
+
+If you connected a client on 0.11.0 and it reports that TLS error: after
+upgrading, use **Connect again** on the connection and run the new
+command.
+
 ## 0.11.0 — not yet released
 
 Not tagged, not published. Upgrade steps: `docs/UPGRADING.md`.
