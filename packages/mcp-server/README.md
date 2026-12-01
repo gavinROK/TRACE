@@ -211,9 +211,12 @@ taking it from all: replace it with connections, then set
   client") does the same through the real proxy, with certificate
   verification against the installation's own authority, and checks
   read-only refusal, proposals, rotation and revocation.
-- **Live with the Claude apps**: not yet run against a real Claude
-  Desktop or Claude Code by this workflow. A scripted MCP client is not
-  Claude, and is not reported as it.
+- **Live with the Claude apps**: connected to one real Claude Desktop on
+  macOS by this workflow (1 Dec 2026), which read environments, devices,
+  topology, health, alerts, guest inventory and capabilities through a
+  read-and-propose connection. Not yet run: a proposal made from the
+  Claude application and approved in TRACE, Claude Code, and Windows. A
+  scripted MCP client is not Claude, and is not reported as it.
 
 ## Known limitation
 

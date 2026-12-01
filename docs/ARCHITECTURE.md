@@ -1,18 +1,30 @@
 # TRACE architecture
 
-TRACE is two products in one repository, sharing a database connection and
-a NestJS process but nothing else in their domain models:
+> **Reading this document.** It was written phase by phase, and its
+> later sections describe how earlier ones were changed. Where they
+> disagree, the decision records in [`docs/adr/`](adr/README.md) are
+> current. In particular:
+>
+> | Earlier text says | What is true now |
+> |---|---|
+> | One account; a signed-in caller may do everything | Organizations, roles per environment, and programs with their own tokens — [ADR 0013](adr/0013-organizations-roles-and-programs.md) |
+> | SSH host keys are trusted on first use | A credential is presented only to a host identity a person accepted — [ADR 0011](adr/0011-accepted-host-identity.md) |
+> | A credential for an environment is offered to any device | Credentials reach devices through access routes a person created — [ADR 0006](adr/0006-access-routes.md) |
+> | One shared token for every MCP client, set in `apps/api/.env` | A connection per client, made in Settings; no token in anyone's hands — [ADR 0016](adr/0016-mcp-connections.md) |
+> | Run from source with `npm run dev` | That is for development. Installs use the container deployment — [ADR 0008](adr/0008-reproducible-deployment.md), [`deploy/README.md`](../deploy/README.md) |
 
-1. **Developer intelligence** (`apps/api/src/{organizations,github,
-   telemetry,security,devices,graph}`) — the original product. Tracks an
-   organization's departments, developers, GitHub activity, API usage,
-   and employee-endpoint device inventory (laptops, not infrastructure).
-   Unchanged by the infra work below.
-2. **Infrastructure control plane** (`apps/api/src/infra/*`) — everything
-   this phase added: discovering, enrolling, monitoring, and administering
-   real infrastructure (servers, VMs, switches, printers, …).
+**The product is the infrastructure control plane** (`apps/api/src/infra/*`
+and the interface in `apps/web`): discovering, enrolling, monitoring and
+administering real infrastructure (servers, VMs, switches, printers, …),
+with people, programs and AI assistants each given only what they need.
 
-They share nothing but the Prisma client and the HTTP server. An
+The repository also holds an earlier, separate feature — developer
+intelligence (`apps/api/src/{organizations,github,telemetry,security,devices,graph}`,
+the `/dev-intel` page) — which tracks an organization's departments,
+developers, GitHub activity and API usage. It is not part of the
+infrastructure product and is not linked from it.
+
+The two share nothing but the Prisma client and the HTTP server. An
 `InfraDevice` is not a `Device`; an `InfraEnvironment` is not an
 `Organization`. See `apps/api/prisma/schema.prisma`'s "Infrastructure
 control plane" section comment for the full data model.
@@ -672,14 +684,11 @@ output is returned once to the person who ran it and never stored
   cannot be recovered; a person logs in again.
 - **Execution integrity (Phase 4A)** is verified against a real
   PostgreSQL and a real OpenSSH server on loopback — not on lab devices
-  or across a real network. What it does not cover is listed in
-  the project's working notes; the items that matter most: there is no
-  authorization between users (D-01); an environment-wide credential is
-  offered to any device claiming its protocol (D-02); SSH host keys are
-  trust-on-first-use and the pin sits on the credential row (D-03,
-  D-04). An agent can no longer compose a `--secret` command, so it
-  cannot reach a host behind an executor until access routes exist
-  (ADR 0003).
+  or across a real network. The gaps this paragraph used to list are
+  closed: authorization between users (ADR 0013), credentials offered
+  only through access routes (ADR 0006), and host identities accepted by
+  a person rather than trusted on first use (ADR 0011). What remains is
+  in `docs/KNOWN_LIMITATIONS.md`.
 - **Device onboarding (v0.6)** has no real port scanner (a curated
   4-port TCP-connect probe only), no manufacturer/model fingerprinting
   beyond what `scanSubnet`'s MAC-vendor guess already provided, and no

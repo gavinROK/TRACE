@@ -1,6 +1,6 @@
 # Known limitations
 
-What TRACE does not do, or does not do well, as of 0.11.0.
+What TRACE does not do, or does not do well, as of 0.11.2.
 
 ## What has and has not been verified
 
@@ -13,7 +13,7 @@ What TRACE does not do, or does not do well, as of 0.11.0.
 | Discovery and identification | Unit tests of the rules, and a demonstration network that is data, not machines |
 | Proxmox | Verified earlier against one real Proxmox VE host; the guest-detail reading added since is tested against recorded responses only |
 | venya | A contract suite against venya's own test server; not against a production venya |
-| Connecting an MCP client | The documented command run as written against the real API and against the real containers, read through by a scripted MCP client. Not yet run with the Claude Desktop or Claude Code applications themselves |
+| Connecting an MCP client | The documented command run as written against the real API and against the real containers, read through by a scripted MCP client; and one real Claude Desktop on one Mac, reading (environments, devices, topology, health, alerts, guest inventory, capabilities). Not yet run: a proposal made from the Claude application and approved in TRACE; Claude Code; Windows |
 | Security keys (WebAuthn) | Unit tests; never with a physical key |
 
 Nothing in this release has been verified on a production network. It

@@ -1,6 +1,6 @@
 {
   "name": "@trace/telemetry-sdk",
-  "version": "0.1.0",
+  "version": "0.11.2",
   "private": true,
   "description": "Minimal client for reporting API usage metadata to a TRACE backend. Zero runtime dependencies — uses the global fetch available in Node 18+ and browsers.",
   "main": "dist/index.js",

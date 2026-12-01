@@ -1,5 +1,9 @@
 # TRACE
 
+[![CI](https://github.com/gavinROK/TRACE/actions/workflows/ci.yml/badge.svg)](https://github.com/gavinROK/TRACE/actions/workflows/ci.yml)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+![Status: alpha](https://img.shields.io/badge/status-alpha-orange.svg)
+
 **One place to see, understand and administer the machines on a network
 you run** — servers, virtual machines, hypervisors, storage, switches,
 printers — without handing your credentials to an AI or to anyone else.
@@ -14,9 +18,50 @@ features that are not part of this repository; what is here stays MIT.
 
 ![The infrastructure list: what each device is, and how sure TRACE is](docs/screenshots/infrastructure.png)
 
-> **Status: 0.10.0 release candidate.** Tested in containers and against
-> real PostgreSQL and SSH; **not yet run on a production network**. See
-> [what has been verified](#what-has-been-verified).
+> **Status: 0.11.2, alpha.** Tested in containers and against real
+> PostgreSQL and SSH, and connected to a real Claude Desktop; **not yet
+> run on a production network, and not independently reviewed**. See
+> [where it stands](#where-it-stands) and
+> [what has been verified](#what-has-been-verified). The current version
+> is in [`VERSION`](VERSION); changes are in [`CHANGELOG.md`](CHANGELOG.md).
+
+## How it fits together
+
+An AI assistant never holds a credential and never reaches a machine
+directly. Everything it does goes through TRACE, which decides who is
+asking, what they may do here, and whether a person has to approve it
+first.
+
+```mermaid
+flowchart TB
+    subgraph clients["Who asks"]
+        P["People<br/>(browser)"]
+        AI["Claude Desktop / Claude Code<br/>(MCP, read-only by default)"]
+        S["Scripts<br/>(API clients)"]
+    end
+    subgraph trace["TRACE — self-hosted"]
+        direction TB
+        A["Who is this?<br/>sessions · per-connection tokens"]
+        Z["May they do this here?<br/>organization · environment · role · capability"]
+        H["Does a person have to approve it?<br/>approval bound to exactly what would run"]
+        V["Credentials<br/>encrypted, never returned"]
+        L["Record<br/>done · refused · approved, and by whom"]
+        A --> Z --> H --> V
+        H --> L
+    end
+    subgraph reach["How a device is reached"]
+        SSH["SSH"]
+        PVE["Proxmox API"]
+        VEN["venya executor<br/>(optional)"]
+    end
+    D["Servers · VMs · hypervisors · storage · network devices"]
+    P --> A
+    AI --> A
+    S --> A
+    V --> SSH --> D
+    V --> PVE --> D
+    V --> VEN --> D
+```
 
 ## What it does
 
@@ -71,6 +116,48 @@ network — invented devices on documentation addresses:
 `./deploy/trace demo` (in development:
 `npm run prisma:seed:demo --workspace apps/api`).
 
+## Where it stands
+
+**Works today**
+
+- Discovery within networks you authorize, and identification of what
+  each device is with the evidence shown.
+- Inventory, health checks and recorded metrics over SSH and the
+  Proxmox API; a topology view (links are only drawn where TRACE has
+  evidence — today, a hypervisor and its guests).
+- Commands and a curated set of administrative actions over SSH, with
+  limits, cancellation and a full record.
+- Credentials encrypted at rest and presented only to a host identity a
+  person accepted.
+- Organizations, roles per environment, and API clients with their own
+  scoped, expiring, revocable tokens.
+- Approval of anything an AI proposes, bound to exactly what would run.
+- Claude Desktop and Claude Code over MCP: one command to connect,
+  read-only by default, a connection per client.
+- Container deployment with HTTPS, backup, restore and upgrade.
+
+**Experimental**
+
+- venya as an execution provider: tested against venya's own test
+  server, not against a production venya.
+- Security keys (WebAuthn): the API exists; there is no interface yet.
+- The built-in assistant (needs your own Anthropic API key).
+
+**Not built yet**
+
+- Permissions per device (access is per environment today).
+- Alerting on thresholds; long-term history.
+- Discovery through SNMP, LLDP or CDP, and network links in the topology.
+- Windows and Docker as managed targets.
+- Single sign-on and account recovery.
+- MCP served over HTTP for remote connectors; a Windows installer for
+  the MCP bridge.
+- An independent security review. Until there is one, treat the security
+  design as documented intent that has been tested, not as audited.
+
+The full list of what does not work is in
+[`docs/KNOWN_LIMITATIONS.md`](docs/KNOWN_LIMITATIONS.md).
+
 ## What has been verified
 
 Different kinds of test establish different things. None of them is a
@@ -82,6 +169,7 @@ production network.
 | Commands, credentials, host identity, approvals, roles, tokens | The real API against a real PostgreSQL and a real OpenSSH server |
 | Install, HTTPS, backup, restore, upgrade | The real containers, installed by the operator script |
 | The interface | Component tests in a simulated browser, and a walk-through in a real browser against a real API and database |
+| Connecting Claude over MCP | The documented command against the real containers, read through by a scripted MCP client; and, on one Mac, a real Claude Desktop listing environments, devices, topology, health, alerts, guest inventory and capabilities (read-only). Not yet: an approval proposed from the Claude app, or Claude Code |
 | Identification | Unit tests of the rules; a demonstration network that is data, not machines |
 | Proxmox | One real Proxmox VE host, earlier; later additions against recorded responses |
 | Security keys | Unit tests only — never a physical key |
