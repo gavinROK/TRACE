@@ -1,0 +1,143 @@
+@import "tailwindcss";
+
+/*
+ * TRACE's design tokens — the one place colour, type and shape are
+ * decided. Components use the names (bg-panel, text-muted, border-line),
+ * never a raw palette colour, so the whole interface changes here.
+ *
+ * The language: dark, calm, dense. Near-black surfaces separated by
+ * hairlines rather than shadows; one accent, used for the thing to do
+ * next and nothing else; colour otherwise means state (ok, warn,
+ * danger). No gradients, no glow, no motion beyond a quick fade.
+ */
+@theme {
+  /* Surfaces, back to front. */
+  --color-canvas: #0a0c0f;
+  --color-panel: #101317;
+  --color-raised: #171b21;
+  --color-raised-strong: #1f242c;
+  --color-overlay: rgb(4 6 9 / 0.72);
+
+  /* Hairlines. */
+  --color-line: #1c2128;
+  --color-line-strong: #2a313b;
+
+  /* Text. */
+  --color-fg: #e7eaee;
+  --color-muted: #a0a8b4;
+  --color-faint: #6c7583;
+  --color-on-accent: #ffffff;
+
+  /* The accent: what to do next. */
+  --color-accent: #3d7ff0;
+  --color-accent-hover: #5591f5;
+  --color-accent-soft: rgb(61 127 240 / 0.14);
+  --color-accent-fg: #8db4ff;
+
+  /* State. Each has a text colour, a soft fill and a line. */
+  --color-ok: #45b98c;
+  --color-ok-soft: rgb(69 185 140 / 0.12);
+  --color-warn: #d9a441;
+  --color-warn-soft: rgb(217 164 65 / 0.12);
+  --color-warn-line: rgb(217 164 65 / 0.35);
+  --color-danger: #e8695a;
+  --color-danger-soft: rgb(232 105 90 / 0.12);
+  --color-danger-line: rgb(232 105 90 / 0.4);
+  --color-danger-solid: #c94a3b;
+  --color-danger-solid-hover: #d95c4d;
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* The type scale is small on purpose: this is a tool people read all day. */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.125rem;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.875rem;
+  --text-base--line-height: 1.375rem;
+  --text-lg: 1rem;
+  --text-lg--line-height: 1.5rem;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.75rem;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Numbers that line up: addresses, counts, times. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* One focus ring, everywhere, visible on every surface — and only for the keyboard. */
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+::selection {
+  background: rgb(61 127 240 / 0.35);
+}
+
+/* Scrollbars that do not shout. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line-strong) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* The topology canvas (React Flow) in this interface's own colours, not the library's. */
+.react-flow {
+  --xy-background-color: transparent;
+  --xy-edge-stroke: var(--color-faint);
+  --xy-edge-label-background-color: var(--color-canvas);
+  --xy-edge-label-color: var(--color-muted);
+  --xy-controls-button-background-color: var(--color-panel);
+  --xy-controls-button-background-color-hover: var(--color-raised);
+  --xy-controls-button-color: var(--color-muted);
+  --xy-controls-button-color-hover: var(--color-fg);
+  --xy-controls-button-border-color: var(--color-line);
+  --xy-controls-box-shadow: none;
+  --xy-minimap-background-color: var(--color-panel);
+  --xy-minimap-mask-background-color: rgb(10 12 15 / 0.7);
+  --xy-minimap-node-background-color: var(--color-raised-strong);
+  --xy-minimap-node-stroke-color: transparent;
+}
+.react-flow__controls,
+.react-flow__minimap {
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+}
+.react-flow__edge-text {
+  font-size: 10px;
+}

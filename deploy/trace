@@ -1,0 +1,217 @@
+#!/usr/bin/env bash
+# TRACE — install and operate a self-hosted deployment.
+#
+#   ./trace init                 create secrets and settings (never overwrites)
+#   ./trace up                   build if needed, migrate, start, wait until healthy
+#   ./trace status               what is running, its health and version
+#   ./trace backup [dir]         dump the database (the master key is NOT in it)
+#   ./trace restore <file>       replace the database with a backup
+#   ./trace upgrade              back up, build this checkout, migrate, restart
+#   ./trace ca [file]            export the local HTTPS root certificate to trust
+#   ./trace demo                 add "Demo Lab": an invented network on documentation addresses
+#   ./trace logs [service]   ·   ./trace down   ·   ./trace compose <args…>
+#
+# Everything it creates lives under TRACE_HOME (default: this directory):
+#   .env       settings          secrets/   key material (0600)      backups/
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO="$(cd "$HERE/.." && pwd)"
+TRACE_HOME="${TRACE_HOME:-$HERE}"
+ENV_FILE="$TRACE_HOME/.env"
+SECRETS="$TRACE_HOME/secrets"
+BACKUPS="$TRACE_HOME/backups"
+
+say() { printf '%s\n' "$*"; }
+die() { printf 'trace: %s\n' "$*" >&2; exit 1; }
+need() { command -v "$1" >/dev/null 2>&1 || die "$1 is required"; }
+sha256() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi; }
+
+setting() { # setting NAME [default] — from the environment, else .env, else the default
+  local name="$1" fallback="${2:-}" value=""
+  value="$(printenv "$name" 2>/dev/null || true)"
+  if [ -z "$value" ] && [ -f "$ENV_FILE" ]; then value="$(grep -E "^${name}=" "$ENV_FILE" | tail -1 | cut -d= -f2- || true)"; fi
+  printf '%s' "${value:-$fallback}"
+}
+
+load() {
+  [ -f "$ENV_FILE" ] || die "not initialised — run: $0 init"
+  for f in postgres_password trace_master_key mcp_service_token; do [ -s "$SECRETS/$f" ] || die "missing secret $SECRETS/$f — run: $0 init"; done
+  export TRACE_PROJECT TRACE_VERSION TRACE_HOSTNAME TRACE_HTTPS_PORT TRACE_BIND TRACE_TLS TRACE_UID TRACE_GID TRACE_SECRETS_DIR TRACE_CERTS_DIR TRACE_PUBLIC_ORIGIN TRACE_DISCOVERY_SCOPES TRACE_MCP_SHARED_TOKEN
+  TRACE_DISCOVERY_SCOPES="$(setting TRACE_DISCOVERY_SCOPES "")"
+  # An install made before connections existed has no such line: its shared token keeps working until it is switched off.
+  TRACE_MCP_SHARED_TOKEN="$(setting TRACE_MCP_SHARED_TOKEN on)"
+  TRACE_PROJECT="$(setting TRACE_PROJECT trace-server)"
+  TRACE_VERSION="$(setting TRACE_VERSION "$(tr -d ' \n' < "$REPO/VERSION")")"
+  TRACE_HOSTNAME="$(setting TRACE_HOSTNAME localhost)"
+  TRACE_HTTPS_PORT="$(setting TRACE_HTTPS_PORT 8443)"
+  TRACE_BIND="$(setting TRACE_BIND 0.0.0.0)"
+  TRACE_TLS="$(setting TRACE_TLS internal)"
+  TRACE_UID="$(id -u)"; TRACE_GID="$(id -g)"
+  TRACE_SECRETS_DIR="$SECRETS"
+  TRACE_CERTS_DIR="$(setting TRACE_CERTS_DIR "$TRACE_HOME/certs")"; mkdir -p "$TRACE_CERTS_DIR"
+  if [ "$TRACE_HTTPS_PORT" = "443" ]; then TRACE_PUBLIC_ORIGIN="https://$TRACE_HOSTNAME"; else TRACE_PUBLIC_ORIGIN="https://$TRACE_HOSTNAME:$TRACE_HTTPS_PORT"; fi
+}
+
+compose() { docker compose --project-directory "$HERE" -f "$HERE/docker-compose.yml" "$@"; }
+psql_c() { compose exec -T postgres psql -v ON_ERROR_STOP=1 -U trace -d "${2:-trace}" -Atc "$1"; }
+
+lan_of_this_machine() { # best effort, only ever printed as a suggestion: the network this host's default route uses
+  local dev addr
+  if command -v ip >/dev/null 2>&1; then
+    dev="$(ip -o -4 route show default 2>/dev/null | awk '{for(i=1;i<NF;i++) if($i=="dev"){print $(i+1); exit}}')"
+    [ -n "$dev" ] && ip -o -4 addr show dev "$dev" 2>/dev/null | awk '{print $4; exit}'
+  elif command -v route >/dev/null 2>&1 && command -v ifconfig >/dev/null 2>&1; then
+    dev="$(route -n get default 2>/dev/null | awk '/interface:/{print $2}')"
+    [ -n "$dev" ] || return 0
+    addr="$(ifconfig "$dev" 2>/dev/null | awk '/inet /{print $2, $4; exit}')"
+    [ -n "$addr" ] && node -e 'const [ip,mask]=process.argv.slice(1);const bits=(Number(mask)>>>0).toString(2).replace(/0/g,"").length;console.log(ip+"/"+bits)' ${addr} 2>/dev/null
+  fi
+  return 0
+}
+
+cmd_init() {
+  need docker; need openssl
+  umask 077
+  mkdir -p "$SECRETS" "$BACKUPS"; chmod 700 "$SECRETS" "$BACKUPS"
+  new_secret() { # name, generator…
+    local file="$SECRETS/$1"; shift
+    if [ -s "$file" ]; then say "  kept     $file"; else "$@" > "$file"; chmod 600 "$file"; say "  created  $file"; fi
+  }
+  new_secret postgres_password openssl rand -hex 32
+  new_secret trace_master_key openssl rand -base64 32
+  new_secret mcp_service_token openssl rand -hex 32
+  if [ ! -f "$ENV_FILE" ]; then
+    {
+      say "# TRACE deployment settings. Secrets are not here — they are files in secrets/."
+      say "TRACE_PROJECT=$(setting TRACE_PROJECT trace-server)"
+      say "TRACE_VERSION=$(tr -d ' \n' < "$REPO/VERSION")"
+      say "# The name people type in the browser. It must match the certificate."
+      say "TRACE_HOSTNAME=$(setting TRACE_HOSTNAME localhost)"
+      say "TRACE_HTTPS_PORT=$(setting TRACE_HTTPS_PORT 8443)"
+      say "# 0.0.0.0 = reachable from the network; 127.0.0.1 = this machine only."
+      say "TRACE_BIND=$(setting TRACE_BIND 0.0.0.0)"
+      say "# internal = TRACE's own local CA (./trace ca exports its root to trust),"
+      say "# or: /certs/fullchain.pem /certs/privkey.pem  (files in certs/)"
+      say "TRACE_TLS=internal"
+      say "# The networks TRACE may look at when discovering devices: comma-separated"
+      say "# CIDR ranges. Empty = none, so discovery stays off until you name one."
+      say "# TRACE never scans or onboards anything outside these."
+      local lan; lan="$(lan_of_this_machine || true)"
+      [ -n "$lan" ] && say "# This machine is on $lan — to authorize it: TRACE_DISCOVERY_SCOPES=$lan"
+      say "TRACE_DISCOVERY_SCOPES=$(setting TRACE_DISCOVERY_SCOPES "")"
+      say "# Programs (Claude Desktop, Claude Code, scripts) each get their own connection, made under"
+      say "# Settings → Integrations. The shared service token in secrets/ predates that: it reaches"
+      say "# everything and belongs to nobody, so a new install leaves it switched off."
+      say "TRACE_MCP_SHARED_TOKEN=off"
+    } > "$ENV_FILE"
+    chmod 600 "$ENV_FILE"; say "  created  $ENV_FILE"
+  else
+    say "  kept     $ENV_FILE"
+  fi
+  say ""
+  say "Back up $SECRETS/trace_master_key somewhere other than this machine."
+  say "It encrypts every stored credential and is NOT in database backups:"
+  say "without it a restored database cannot decrypt them, and nobody can recover it."
+}
+
+cmd_up() {
+  load
+  compose build
+  compose up -d --wait --wait-timeout "${TRACE_WAIT_TIMEOUT:-300}"
+  say "TRACE $TRACE_VERSION is up at $TRACE_PUBLIC_ORIGIN"
+  if [ -z "$TRACE_DISCOVERY_SCOPES" ]; then
+    say "Discovery is off: no network is authorized. Set TRACE_DISCOVERY_SCOPES in $ENV_FILE, then: $0 up"
+  else
+    say "Discovery is authorized for: $TRACE_DISCOVERY_SCOPES"
+  fi
+}
+
+cmd_status() {
+  load
+  compose ps --format 'table {{.Service}}\t{{.State}}\t{{.Health}}'
+  compose exec -T api node -e "fetch('http://127.0.0.1:4000/health/ready').then(async r=>{console.log('api readiness:',r.status,await r.text())}).catch(e=>{console.log('api readiness: unreachable',e.message);process.exit(1)})"
+}
+
+cmd_backup() {
+  load
+  local dir="${1:-$BACKUPS}" stamp file
+  mkdir -p "$dir"; chmod 700 "$dir"
+  stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  file="$dir/trace-$TRACE_VERSION-$stamp.dump"
+  ( umask 077; compose exec -T postgres pg_dump -U trace -d trace --format=custom --no-owner > "$file" )
+  [ -s "$file" ] || { rm -f "$file"; die "backup failed: the dump is empty"; }
+  # A dump that cannot be read back is not a backup.
+  compose exec -T postgres pg_restore --list < "$file" > /dev/null || { rm -f "$file"; die "backup failed: the dump does not read back"; }
+  printf '%s  %s\n' "$(sha256 "$file")" "$(basename "$file")" > "$file.sha256"
+  local migrations; migrations="$(psql_c 'select count(*) from _prisma_migrations where finished_at is not null')"
+  printf '{"version":"%s","createdAt":"%s","migrationsApplied":%s}\n' "$TRACE_VERSION" "$stamp" "$migrations" > "$file.json"
+  say "$file"
+}
+
+cmd_restore() {
+  load
+  local file="${1:-}"
+  [ -n "$file" ] && [ -s "$file" ] || die "usage: $0 restore <backup.dump>"
+  if [ -f "$file.sha256" ]; then
+    [ "$(cut -d' ' -f1 < "$file.sha256")" = "$(sha256 "$file")" ] || die "the backup does not match its checksum — refusing to restore it"
+  fi
+  compose up -d --wait postgres
+  compose exec -T postgres pg_restore --list < "$file" > /dev/null || die "that file is not a readable backup"
+  compose stop caddy web api >/dev/null 2>&1 || true
+  # Restore into a scratch database first; swap only if it restored cleanly.
+  psql_c 'drop database if exists trace_restore' postgres
+  psql_c 'create database trace_restore owner trace' postgres
+  compose exec -T postgres pg_restore -U trace -d trace_restore --no-owner --exit-on-error < "$file" || { psql_c 'drop database if exists trace_restore' postgres; die "restore failed; the existing database was not touched"; }
+  psql_c 'drop database if exists trace_before_restore' postgres
+  psql_c 'alter database trace rename to trace_before_restore' postgres
+  psql_c 'alter database trace_restore rename to trace' postgres
+  compose up -d --wait --wait-timeout "${TRACE_WAIT_TIMEOUT:-300}"
+  psql_c 'drop database if exists trace_before_restore' postgres
+  say "restored $(basename "$file")"
+}
+
+cmd_upgrade() {
+  load
+  local target; target="$(tr -d ' \n' < "$REPO/VERSION")"
+  say "upgrading $TRACE_VERSION → $target"
+  if compose ps --status running --services 2>/dev/null | grep -qx postgres; then cmd_backup >/dev/null; say "backed up to $BACKUPS"; fi
+  if grep -q '^TRACE_VERSION=' "$ENV_FILE"; then
+    sed "s/^TRACE_VERSION=.*/TRACE_VERSION=$target/" "$ENV_FILE" > "$ENV_FILE.tmp" && mv "$ENV_FILE.tmp" "$ENV_FILE" && chmod 600 "$ENV_FILE"
+  else
+    printf 'TRACE_VERSION=%s\n' "$target" >> "$ENV_FILE"
+  fi
+  unset TRACE_VERSION
+  cmd_up
+}
+
+cmd_demo() {
+  load
+  # Invented devices on 192.0.2.0/24 (reserved for documentation, never routed), for looking
+  # around without a network. Adds one environment; changes nothing else. Safe to run again.
+  compose exec -T api trace-api npx --no-install tsx prisma/seed-demo.ts >/dev/null || die "the demonstration network could not be loaded (is the install up?)"
+  say "Demo Lab added: an invented network, for looking around. Nothing in it is real."
+}
+
+cmd_ca() {
+  load
+  local out="${1:-$TRACE_HOME/trace-local-ca.crt}"
+  compose exec -T caddy cat /data/caddy/pki/authorities/local/root.crt > "$out"
+  [ -s "$out" ] || die "no local CA yet (is TRACE_TLS=internal, and has the site been requested once?)"
+  say "$out"
+}
+
+case "${1:-}" in
+  init) shift; cmd_init "$@" ;;
+  up) shift; cmd_up "$@" ;;
+  down) shift; load; compose down "$@" ;;
+  status) shift; cmd_status "$@" ;;
+  logs) shift; load; compose logs --tail "${TRACE_LOG_TAIL:-200}" "$@" ;;
+  backup) shift; cmd_backup "$@" ;;
+  restore) shift; cmd_restore "$@" ;;
+  upgrade) shift; cmd_upgrade "$@" ;;
+  ca) shift; cmd_ca "$@" ;;
+  demo) shift; cmd_demo "$@" ;;
+  compose) shift; load; compose "$@" ;;
+  *) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

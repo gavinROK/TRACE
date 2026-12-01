@@ -1,0 +1,130 @@
+# Changelog
+
+Notable changes, newest first. TRACE is pre-1.0: a minor version may
+need upgrade steps, which are in `docs/UPGRADING.md`.
+
+## 0.11.0 — not yet released
+
+Not tagged, not published. Upgrade steps: `docs/UPGRADING.md`.
+
+### Fixed
+
+- **Connecting Claude on a container install did not work as
+  documented.** The instructions named an address that is not published
+  (`localhost:4000`), did not mention the installation's certificate
+  authority, and had the user generate a token into a file a container
+  never reads — so a client set up as instructed was answered `401 Not
+  authenticated`. All three are gone from the product: see below.
+- A token TRACE does not recognize, one that was revoked and one that
+  expired are now told which they are, instead of "Not authenticated".
+
+### Added
+
+- **Connections for MCP clients** (ADR 0016). Settings → Integrations →
+  Connect a client: choose the client, the environments and the access
+  (read-only by default), run the one command shown. Each connection
+  has its own scoped access that expires (90 days), can be renewed
+  ("Connect again") and revoked on its own.
+- **Setup codes.** Making a connection gives a single-use, 15-minute
+  code, not a token. The token goes from the server to the bridge and
+  into a file only its owner can read; it is never displayed, pasted or
+  written to a client's configuration.
+- **The installation serves its own bridge and installer**: one
+  self-contained file built with the API, so client and server always
+  match. No checkout, build or `npm` on the client's computer.
+- **The installer** finds Node.js, verifies every connection (against
+  the installation's own certificate authority where it has one — the
+  certificate travels in the command), copies the client's
+  configuration aside and adds one entry to it. Claude Desktop and
+  Claude Code are set up automatically; any other MCP client gets the
+  entry to add.
+- **Diagnostics.** `trace-mcp check`, and every tool error, name the
+  kind of failure — DNS, network, TLS, routing, authentication,
+  authorization, compatibility — and what to do. Settings shows each
+  connection's state, when it was last seen and its bridge version.
+- **Version check** between bridge and API, with a plain message when
+  they do not go together.
+- `TRACE_PUBLIC_API_URL`, `TRACE_MCP_SHARED_TOKEN`, and `/trace-ca.crt`
+  on the proxy (the authority's certificate, never its key).
+
+### Changed
+
+- The shared MCP token is legacy: still honoured where configured,
+  switched off by `TRACE_MCP_SHARED_TOKEN=off`, and off on new installs.
+- A read-only connection's `trace_get_health` and `trace_list_alerts`
+  answer from what TRACE has recorded and say so, instead of failing.
+
+### Security
+
+- Certificate verification cannot be turned off anywhere in the
+  connection path, and a token is sent only over HTTPS (or to the same
+  computer, in development).
+- A connection cannot approve what it proposed, make or change
+  connections, or read a credential — checked through a real MCP client
+  against the container deployment.
+
+## 0.10.0 — not yet released
+
+Prepared as a release candidate; not tagged, not published.
+
+### Security
+
+- **No trust on first contact.** A credential is presented only to a
+  host whose identity a person looked at and accepted. Resetting an
+  identity trusts nothing: the next thing that answers must be accepted
+  again (ADR 0011).
+- **Organizations, roles and per-program tokens.** Being signed in no
+  longer means being an operator of everything. Organizations own
+  environments; each person has a role in each environment (Viewer,
+  Operator, Admin); programs get their own tokens, limited to chosen
+  environments and capabilities, stored only as a hash, and revocable.
+  Enforced by the server on every route, closed by default, and tested
+  route by route against a real database (ADR 0013).
+- A device's metrics could be read through another environment's
+  address. Fixed, and covered by the route sweep.
+- Sign-in is limited per address, answers the same for unknown
+  addresses, and invitations carry their token in the request body and
+  after the `#` of the link — never in an address a server would log.
+- A plan can only refuse more of something; it is consulted after
+  authorization and is never an input to a permission.
+
+### Added
+
+- **Device identity.** What a device is: stored evidence, a
+  classification by rule with its confidence and reasons, and a person's
+  correction above both — which discovery does not overwrite. A server
+  that shares storage is no longer called a NAS for that reason alone
+  (ADR 0012).
+- **Storage**, read on request over SSH: disks and their own health
+  verdicts, ZFS pools, md arrays, filesystems, shares. Read-only; an
+  unreadable verdict is reported as not determined.
+- **Proxmox guests are recognized**, not duplicated, using the
+  inventory's hardware and network addresses.
+- **A new interface.** One design system; navigation by purpose
+  (Overview, Attention, Infrastructure, Topology, Activity); a device
+  workspace with tabs; people, invitations and API clients in Settings;
+  an account page (ADR 0014).
+- **A demonstration network** (`./deploy/trace demo`, or
+  `npm run prisma:seed:demo` in development) on documentation
+  addresses, for looking at TRACE without a network.
+- **Web tests in the repository**: component tests (Vitest) and a
+  browser walk-through (Playwright) against a real API and database.
+- `SECURITY.md`, `CONTRIBUTING.md`, `docs/KNOWN_LIMITATIONS.md`.
+
+### Changed
+
+- The Monitoring view is gone; its figures are on the Overview and on
+  each device. The legacy developer-intelligence page is still at
+  `/dev-intel` but is no longer linked.
+- Invitation routes take the token in the body
+  (`POST /infra/auth/invites/describe`, `POST /infra/auth/invites/accept`).
+- Two migrations move data: environments gain an owning organization,
+  and a device's provider reference moves out of its notes. Both are
+  described in `docs/UPGRADING.md`.
+
+### Not verified
+
+No run on real infrastructure since these changes. Identification has
+not been re-tested against the device it previously got wrong.
+`docs/KNOWN_LIMITATIONS.md` says what each kind of test does and does
+not establish.

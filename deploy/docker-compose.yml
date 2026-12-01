@@ -1,0 +1,116 @@
+# TRACE — self-hosted deployment. Drive it with ./trace (see README.md);
+# that script supplies the variables below from deploy/.env.
+# Not "trace": the repository's development compose project already uses that name.
+name: ${TRACE_PROJECT:-trace-server}
+
+x-api: &api
+  image: trace-api:${TRACE_VERSION:?run ./trace init first}
+  build:
+    context: ..
+    dockerfile: deploy/docker/api.Dockerfile
+  user: "${TRACE_UID:-1000}:${TRACE_GID:-1000}"
+  secrets: [postgres_password, trace_master_key, mcp_service_token]
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: trace
+      POSTGRES_DB: trace
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password]
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trace -d trace"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    # Not published: only the API reaches the database.
+
+  # Applies pending migrations, then exits. The API starts only after it
+  # has succeeded, so the schema is never behind the code.
+  migrate:
+    <<: *api
+    command: ["migrate"]
+    restart: "no"
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *api
+    command: ["serve"]
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    environment:
+      TRACE_VERSION: ${TRACE_VERSION}
+      TRACE_MASTER_KEY_FILE: /run/secrets/trace_master_key
+      TRACE_MCP_SERVICE_TOKEN_FILE: /run/secrets/mcp_service_token
+      TRACE_WEB_ORIGIN: ${TRACE_PUBLIC_ORIGIN:-https://localhost:8443}
+      # Where the outside world reaches this API: behind the front end, under /trace-api.
+      # MCP clients are told this address; port 4000 is never published.
+      TRACE_PUBLIC_API_URL: ${TRACE_PUBLIC_ORIGIN:-https://localhost:8443}/trace-api
+      # "off": the shared service token is not honoured — every program has its own connection.
+      TRACE_MCP_SHARED_TOKEN: ${TRACE_MCP_SHARED_TOKEN:-on}
+      TRACE_WEBAUTHN_RP_ID: ${TRACE_HOSTNAME:-localhost}
+      TRACE_WEBAUTHN_ORIGIN: ${TRACE_PUBLIC_ORIGIN:-https://localhost:8443}
+      # Always set, even when empty: inside a container the "local
+      # network" is the container platform's bridge, so the networks
+      # TRACE may look at are only ever the ones named here.
+      TRACE_DISCOVERY_SCOPES: ${TRACE_DISCOVERY_SCOPES:-}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  web:
+    image: trace-web:${TRACE_VERSION}
+    build:
+      context: ..
+      dockerfile: deploy/docker/web.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_healthy }
+    environment:
+      TRACE_API_BASE_URL: http://api:4000
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_healthy }
+      web: { condition: service_healthy }
+    environment:
+      TRACE_HOSTNAME: ${TRACE_HOSTNAME:-localhost}
+      TRACE_TLS: ${TRACE_TLS:-internal}
+    ports:
+      - "${TRACE_BIND:-0.0.0.0}:${TRACE_HTTPS_PORT:-8443}:8443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${TRACE_CERTS_DIR:-./certs}:/certs:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+secrets:
+  postgres_password:
+    file: ${TRACE_SECRETS_DIR:-./secrets}/postgres_password
+  trace_master_key:
+    file: ${TRACE_SECRETS_DIR:-./secrets}/trace_master_key
+  mcp_service_token:
+    file: ${TRACE_SECRETS_DIR:-./secrets}/mcp_service_token
+
+volumes:
+  postgres_data:
+  caddy_data:
+  caddy_config:

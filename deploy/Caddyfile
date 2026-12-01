@@ -1,0 +1,42 @@
+{
+	admin off
+	auto_https disable_redirects
+}
+
+# One origin for the browser: the web app at /, the API under /trace-api.
+# TRACE_TLS is "internal" (Caddy's own local CA — export its root with
+# `./trace ca` and trust it) or "/certs/fullchain.pem /certs/privkey.pem".
+https://{$TRACE_HOSTNAME:localhost}:8443 {
+	tls {$TRACE_TLS:internal}
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	# The root certificate of TRACE's own certificate authority — public by nature, and what a
+	# program needs in order to verify this server. Only this one file is served from there (never
+	# the authority's key), and only when TRACE_TLS=internal: with your own certificate there is no
+	# such file and this answers 404.
+	handle /trace-ca.crt {
+		root * /data/caddy/pki/authorities/local
+		rewrite * /root.crt
+		header Content-Type application/x-pem-file
+		header Cache-Control no-store
+		file_server
+	}
+	handle_path /trace-api/* {
+		reverse_proxy api:4000 {
+			health_uri /health/ready
+			health_interval 10s
+		}
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}

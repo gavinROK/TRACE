@@ -1,0 +1,6 @@
+# Created by ./trace - never commit these.
+secrets/
+backups/
+certs/
+.env
+trace-local-ca.crt
