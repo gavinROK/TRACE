@@ -48,7 +48,9 @@ describeWithTls("the bridge, over real TLS to an installation with its own certi
   const io = { out: (line: string) => lines.push(line), err: (line: string) => lines.push(line) };
   const output = () => lines.join("\n");
   // A home directory made for the test: nothing here may ever touch the real one, where a real client's configuration lives.
-  const runtime = () => ({ scriptPath: join(home, "downloaded", "trace-mcp.cjs"), execPath: "/usr/local/bin/node", home });
+  // An environment of its own: nothing of whoever (or whatever CI runner) runs this — a setup code, a
+  // connection, XDG_CONFIG_HOME — reaches the bridge, and the bridge reaches none of their configuration.
+  const runtime = () => ({ scriptPath: join(home, "downloaded", "trace-mcp.cjs"), execPath: "/usr/local/bin/node", home, env: {} as NodeJS.ProcessEnv });
   const configPath = () => (process.platform === "darwin" ? join(home, "Library", "Application Support", "Claude", "claude_desktop_config.json") : join(home, ".config", "Claude", "claude_desktop_config.json"));
   const connectionDir = (id = "c1") => join(home, ".trace", "mcp", new URL(api).host.replace(":", "-"), id);
 

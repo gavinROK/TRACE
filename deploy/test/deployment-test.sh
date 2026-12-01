@@ -241,7 +241,7 @@ if [ -n "$CONN_CODE" ] && [ "$(printf '%s' "$CONN" | json '.connection.capabilit
 connect_mcp() { # connect_mcp <setup code> <client>
   local line
   line="$(node "$MCP/scripts/fill-command.mjs" "$STATUS_FILE" "$BASE/trace-api" "$1" "$2" "$SERVED_CA")" || return 1
-  HOME="$MCPHOME" sh -c "$line"
+  HOME="$MCPHOME" XDG_CONFIG_HOME="$MCPHOME/.config" sh -c "$line"   # XDG_CONFIG_HOME is where Linux keeps Claude Desktop's configuration
 }
 CONNECT_OUT="$(connect_mcp "$CONN_CODE" claude-desktop 2>&1)"; CONNECT_STATUS=$?
 MCPDIR="$MCPHOME/.trace/mcp/localhost-$TRACE_HTTPS_PORT/$CONN_ID"

@@ -83,9 +83,9 @@ export function claudeCodeCommand(name: string, entry: ServerEntry): string[] {
  * changing it; this uses that command rather than editing its file. The
  * file is copied aside first all the same.
  */
-export function registerClaudeCode(name: string, entry: ServerEntry, home = homedir()): RegisterOutcome {
+export function registerClaudeCode(name: string, entry: ServerEntry, home = homedir(), env: NodeJS.ProcessEnv = process.env): RegisterOutcome {
   const config = join(home, ".claude.json");
-  const found = spawnSync("claude", ["--version"], { encoding: "utf8", env: process.env });
+  const found = spawnSync("claude", ["--version"], { encoding: "utf8", env });
   if (found.error || found.status !== 0) return { status: "not-installed", path: config };
   let backup: string | null = null;
   if (existsSync(config)) {
@@ -93,8 +93,8 @@ export function registerClaudeCode(name: string, entry: ServerEntry, home = home
     copyFileSync(config, backup);
   }
   // Replacing an entry of the same name: remove it first. It not being there is not an error.
-  const removed = spawnSync("claude", ["mcp", "remove", name, "--scope", "user"], { encoding: "utf8", env: process.env });
-  const added = spawnSync("claude", claudeCodeCommand(name, entry), { encoding: "utf8", env: process.env });
+  const removed = spawnSync("claude", ["mcp", "remove", name, "--scope", "user"], { encoding: "utf8", env });
+  const added = spawnSync("claude", claudeCodeCommand(name, entry), { encoding: "utf8", env });
   if (added.error || added.status !== 0) {
     return { status: "failed", path: config, reason: (added.stderr || added.stdout || added.error?.message || "claude mcp add failed").trim().split("\n")[0] };
   }

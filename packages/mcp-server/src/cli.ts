@@ -39,6 +39,13 @@ export interface Runtime {
   execPath: string;
   /** The user's home directory: where connections are kept and where clients keep their configuration. */
   home: string;
+  /**
+   * The environment: a setup code handed over by the installer, an existing connection's settings, and where
+   * this user's programs keep their configuration (XDG_CONFIG_HOME, APPDATA). Stated here rather than read
+   * from the process wherever it is needed, so that a test which says "this is the home directory" cannot
+   * still reach the real person's configuration through a variable it did not think of.
+   */
+  env: NodeJS.ProcessEnv;
 }
 
 type Flags = Record<string, string | true>;
@@ -66,7 +73,8 @@ const text = (flags: Flags, name: string): string | undefined => (typeof flags[n
  * the copy kept inside a connection's own directory — that connection. So
  * `node ~/.trace/mcp/<host>/<connection>/trace-mcp.cjs check` needs no flags.
  */
-function resolveConnection(flags: Flags, runtime: Runtime, env: NodeJS.ProcessEnv = process.env): Connection {
+function resolveConnection(flags: Flags, runtime: Runtime): Connection {
+  const env = runtime.env;
   const dir = text(flags, "dir");
   if (dir) return loadFromDirectory(dir);
   const saysSomething = Boolean(env.TRACE_API_URL ?? env.TRACE_API_BASE_URL ?? env.TRACE_TOKEN_FILE ?? env.TRACE_TOKEN ?? env.TRACE_MCP_SERVICE_TOKEN);
@@ -114,7 +122,7 @@ function describeOutcome(client: string, outcome: RegisterOutcome): string {
 async function connect(flags: Flags, io: Io, runtime: Runtime): Promise<number> {
   const rawUrl = text(flags, "url");
   // By flag, or — as the installer passes it — by environment, where other users of this computer cannot list it.
-  const code = text(flags, "code") ?? process.env.TRACE_SETUP_CODE;
+  const code = text(flags, "code") ?? runtime.env.TRACE_SETUP_CODE;
   if (!rawUrl || !code) {
     io.err("connect needs --url and --code. Both come from TRACE: Settings → Integrations → Connect a client.");
     return 2;
@@ -161,13 +169,13 @@ async function connect(flags: Flags, io: Io, runtime: Runtime): Promise<number> 
   io.out("");
   let registered = 0;
   if (which === "all" || which === "claude-desktop") {
-    const outcome = registerClaudeDesktop(name, entry, claudeDesktopConfigPath(process.platform, process.env, runtime.home));
+    const outcome = registerClaudeDesktop(name, entry, claudeDesktopConfigPath(process.platform, runtime.env, runtime.home));
     if (outcome.status === "registered") registered++;
     if (which === "claude-desktop" || outcome.status !== "not-installed") io.out(describeOutcome("Claude Desktop", outcome));
     if (outcome.status === "registered") io.out("    Quit and reopen Claude Desktop to load it.");
   }
   if (which === "all" || which === "claude-code") {
-    const outcome = registerClaudeCode(name, entry, runtime.home);
+    const outcome = registerClaudeCode(name, entry, runtime.home, runtime.env);
     if (outcome.status === "registered") registered++;
     if (which === "claude-code" || outcome.status !== "not-installed") io.out(describeOutcome("Claude Code", outcome));
     if (outcome.status === "not-installed" && which === "claude-code") io.out(`    When it is installed: claude ${claudeCodeCommand(name, entry).map(quote).join(" ")}`);
@@ -228,7 +236,7 @@ async function serve(flags: Flags, io: Io, runtime: Runtime): Promise<number> {
 export async function run(
   argv: string[],
   io: Io = { out: (line) => process.stdout.write(`${line}\n`), err: (line) => process.stderr.write(`${line}\n`) },
-  runtime: Runtime = { scriptPath: process.argv[1] ?? "", execPath: process.execPath, home: homedir() },
+  runtime: Runtime = { scriptPath: process.argv[1] ?? "", execPath: process.execPath, home: homedir(), env: process.env },
 ): Promise<number> {
   const { command, flags } = parseArgs(argv);
   try {

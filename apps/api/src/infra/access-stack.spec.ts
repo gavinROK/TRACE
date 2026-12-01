@@ -722,9 +722,11 @@ describeStack("access between people, organizations and programs, full stack (re
       expect(command).toContain("/infra/mcp/install.sh");
       expect(command).not.toMatch(/(^|\s)(-k|--insecure)(\s|$)/);
 
-      // Run in a home of its own, so nothing of the person running these tests is read or changed.
+      // Run in a home of its own, so nothing of the person running these tests is read or changed —
+      // including through XDG_CONFIG_HOME, which says where Claude Desktop's configuration is on Linux.
+      const ownHome = { ...process.env, HOME: home, XDG_CONFIG_HOME: nodePath.join(home, ".config") };
       const said = (error: { stdout?: string; stderr?: string; message: string }) => new Error(`${error.message}\n${error.stdout ?? ""}${error.stderr ?? ""}`);
-      const ran = await run("sh", ["-c", command], { env: { ...process.env, HOME: home } }).catch((error: { message: string }) => {
+      const ran = await run("sh", ["-c", command], { env: ownHome }).catch((error: { message: string }) => {
         throw said(error);
       });
       const id = String((created.json.connection as { id: string }).id);
@@ -757,7 +759,7 @@ describeStack("access between people, organizations and programs, full stack (re
       expect((await call("GET", org(acme, "/mcp-connections"), people.admin)).text).toContain('"state":"connected"');
 
       // The setup code in that command is spent: running it again connects nothing, and says why.
-      const again = await run("sh", ["-c", command], { env: { ...process.env, HOME: home } }).catch((error: { stdout?: string; stderr?: string }) => error);
+      const again = await run("sh", ["-c", command], { env: ownHome }).catch((error: { stdout?: string; stderr?: string }) => error);
       expect(`${again.stdout ?? ""}${again.stderr ?? ""}`).toMatch(/already been used|no longer valid|expired/i);
       expect(readFileSync(nodePath.join(dir, "token"), "utf8").trim()).toBe(token);
     });
