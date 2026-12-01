@@ -343,6 +343,11 @@ REVOKED_CHECK="$("$NODE_BIN" "$MCPDIR/trace-mcp.cjs" check 2>&1)"   # exits non-
 printf '%s' "$REVOKED_CHECK" | grep -q 'What is wrong (authentication): This connection was revoked in TRACE.' && ok "the connection's own check says it was revoked, and where to make a new one" || bad "the connection's own check says it was revoked"
 REVOKED_REPORT="$(node "$MCP/scripts/client-check.mjs" "$DESKTOP" trace trace_list_environments 2>&1)"
 [ "$(printf '%s' "$REVOKED_REPORT" | json '.calls[0].ok')" = "false" ] && printf '%s' "$REVOKED_REPORT" | json '.calls[0].text' | grep -qi 'revoked' && ok "the MCP client is told the same, in words a person can act on" || bad "the MCP client is told the same" "$(printf '%s' "$REVOKED_REPORT" | cut -c1-300)"
+# Tidying up: a connection that is no longer in use can be deleted; one that works has to be revoked first.
+delete_code() { api -o /dev/null -w '%{http_code}' -X DELETE "$BASE/trace-api/infra/organizations/$ORG_ID/mcp-connections/$1"; }
+[ "$(delete_code "$PROPOSER_ID")" = "409" ] && [ "$(bearer_code "$PROPOSER_TOKEN")" = "200" ] && ok "a connection that still works cannot be deleted — only revoked — and goes on working" || bad "a connection that still works cannot be deleted — only revoked"
+[ "$(delete_code "$CONN_ID")" = "204" ] && ! api "$BASE/trace-api/infra/organizations/$ORG_ID/mcp-connections" | grep -q "$CONN_ID" && ok "a revoked connection can be deleted, and is gone from the list" || bad "a revoked connection can be deleted, and is gone from the list"
+[ "$(unauth_code "$NEW_TOKEN")" = "TOKEN_NOT_RECOGNIZED" ] && ok "its token is still refused after it is deleted" || bad "its token is still refused after it is deleted"
 MCP_DUMP="$("$TRACE" compose exec -T postgres pg_dump -U trace -d trace --data-only -t infra_api_clients 2>/dev/null)"
 if [ -n "$MCP_DUMP" ] && ! printf '%s' "$MCP_DUMP" | grep -qF -e "$MCP_TOKEN" -e "$NEW_TOKEN" -e "$PROPOSER_TOKEN" -e "$CONN_CODE" -e "$AGAIN_CODE"; then ok "no token and no setup code is in the database: only their hashes"; else bad "no token and no setup code is in the database: only their hashes"; fi
 ALL_LOGS="$TRACE_HOME/all-logs.txt"

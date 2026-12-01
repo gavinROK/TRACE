@@ -39,6 +39,8 @@ export const mcpApi = {
     request<McpSetup>(`/infra/organizations/${organizationId}/mcp-connections`, { method: "POST", body: JSON.stringify(dto) }),
   /** A new setup code for a connection that exists: to connect it again, which replaces its token. */
   reissue: (organizationId: string, connectionId: string) => request<McpSetup>(`/infra/organizations/${organizationId}/mcp-connections/${connectionId}/setup-code`, { method: "POST" }),
+  /** Removes a connection that is no longer in use from the list. One that still works is refused: revoke it first. */
+  remove: (organizationId: string, connectionId: string) => request<void>(`/infra/organizations/${organizationId}/mcp-connections/${connectionId}`, { method: "DELETE" }),
   revoke: (organizationId: string, connectionId: string) => request<void>(`/infra/organizations/${organizationId}/clients/${connectionId}`, { method: "DELETE" }),
 
   /**

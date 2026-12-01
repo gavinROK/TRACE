@@ -54,6 +54,11 @@ never by a program, including another connection.
   one is taken, then never again.
 - **Revocation is immediate** and is the same control as for any other
   API client.
+- **Deleting is tidying, not taking away.** A connection that is no
+  longer in use (revoked, expired, never connected) can be removed from
+  the list; one that still works cannot be deleted until it is revoked,
+  so that nobody ends a working connection without having decided to.
+  The record keeps what it did and who deleted it.
 
 ### 2. The person never holds the token: a setup code
 

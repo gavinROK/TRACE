@@ -132,7 +132,10 @@ What a connection may do is decided in TRACE, not in Claude:
   enroll a credential, or use venya's session.
 
 Access lasts 90 days. **Connect again** on the connection gives a new
-command that renews it; **Revoke** ends it at once.
+command that renews it; **Revoke** ends it at once. A connection that is
+no longer in use — revoked, expired, or never connected — can be removed
+from the list with **Delete**; one that still works has to be revoked
+first.
 
 If something does not work, the connect command says which stage failed
 and why (address, certificate, token, version). Later, run the `check`

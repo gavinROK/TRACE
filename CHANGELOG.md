@@ -3,6 +3,18 @@
 Notable changes, newest first. TRACE is pre-1.0: a minor version may
 need upgrade steps, which are in `docs/UPGRADING.md`.
 
+## 0.11.2
+
+### Added
+
+- **Deleting connections that are no longer in use.** Settings →
+  Integrations: a connection that was revoked, has expired, or was never
+  connected now has **Delete**, which removes it from the list. One that
+  still works offers only **Revoke** — deleting never takes access away
+  by accident — and the server refuses to delete it (409) until it is
+  revoked. What a deleted connection did, and who deleted it, stays in
+  the record.
+
 ## 0.11.1
 
 ### Fixed

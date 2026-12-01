@@ -130,8 +130,8 @@ describe("McpSettingsPanel", () => {
     expect(within(agent).getByText("Read, check, propose")).toBeInTheDocument();
     expect(agent).toHaveTextContent("Homelab, Workshop");
     expect(within(agent).getByText("Revoked")).toBeInTheDocument();
-    // A revoked connection has nothing left to do to it.
-    expect(within(agent).queryByRole("button")).not.toBeInTheDocument();
+    // A revoked connection cannot be connected again or revoked twice: all that is left is to delete it.
+    expect(within(agent).getAllByRole("button").map((button) => button.textContent)).toEqual(["Delete"]);
     expect(within(screen.getByText("Abandoned").closest("tr") as HTMLElement).getByText("Never connected")).toBeInTheDocument();
   });
 
@@ -148,6 +148,26 @@ describe("McpSettingsPanel", () => {
     await userEvent.click(screen.getByRole("button", { name: "Finish later" }));
     await userEvent.click(await screen.findByRole("button", { name: "Revoke" }));
     await waitFor(() => expect(api.sent(`DELETE ${ORG}/clients/a`)).toHaveLength(1));
+  });
+
+  it("deletes a connection that is no longer in use; one that still works can only be revoked", async () => {
+    const api = setup({
+      connections: [
+        connection({ id: "live", name: "In use", state: "connected", setupCodeExpiresAt: null }),
+        connection({ id: "old", name: "Old laptop", state: "revoked", revokedAt: "2026-11-30T18:00:00Z" }),
+        connection({ id: "never", name: "Abandoned", state: "never-connected", setupCodeExpiresAt: "2026-11-30T17:15:00Z" }),
+      ],
+    });
+    api.on(`DELETE ${ORG}/mcp-connections/old`, reply(204));
+    const row = async (name: string) => within((await screen.findByText(name)).closest("tr") as HTMLElement);
+    // Deleting never takes access away: a working connection offers Revoke, and no Delete.
+    expect((await row("In use")).getByRole("button", { name: "Revoke" })).toBeInTheDocument();
+    expect((await row("In use")).queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+    // One that was never connected has nothing to revoke: it can be connected, or deleted.
+    expect((await row("Abandoned")).queryByRole("button", { name: "Revoke" })).not.toBeInTheDocument();
+    expect((await row("Abandoned")).getByRole("button", { name: "Delete" })).toBeInTheDocument();
+    await userEvent.click((await row("Old laptop")).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(api.sent(`DELETE ${ORG}/mcp-connections/old`)).toHaveLength(1));
   });
 
   it("tells someone who does not administer the organization who does this, and asks the server for nothing they may not see", async () => {

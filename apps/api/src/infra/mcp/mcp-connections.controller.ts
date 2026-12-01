@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Inject, Param, Post, Req, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Req, UseGuards } from "@nestjs/common";
 import { InfraAuthenticatedRequest, TraceAccessGuard } from "../auth/trace-access.guard";
 import { RequiresOrganization } from "../authz/requires.decorator";
 import { CreateMcpConnectionDto } from "./dto/mcp.dto";
@@ -12,6 +12,7 @@ import { McpConnectionsService } from "./mcp-connections.service";
  *
  * Revoking a connection is revoking an API client:
  * DELETE infra/organizations/:organizationId/clients/:clientId.
+ * Deleting one here only removes what is no longer in use.
  */
 @UseGuards(TraceAccessGuard)
 @Controller("infra/organizations/:organizationId/mcp-connections")
@@ -36,5 +37,16 @@ export class McpConnectionsController {
   @Post(":clientId/setup-code")
   reissue(@Req() req: InfraAuthenticatedRequest, @Param("organizationId") organizationId: string, @Param("clientId") clientId: string) {
     return this.connections.reissue(organizationId, req.actor, clientId);
+  }
+
+  /**
+   * Removes a connection that is no longer in use (revoked, expired, never connected) from the list.
+   * One that still works is refused with 409: revoke it first.
+   */
+  @RequiresOrganization("admin")
+  @Delete(":clientId")
+  @HttpCode(204)
+  async remove(@Req() req: InfraAuthenticatedRequest, @Param("organizationId") organizationId: string, @Param("clientId") clientId: string): Promise<void> {
+    await this.connections.remove(organizationId, req.actor, clientId);
   }
 }

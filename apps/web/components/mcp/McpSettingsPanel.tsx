@@ -162,10 +162,18 @@ export function McpSettingsPanel({ organizationId, administers, environments, en
                             <Button size="sm" variant="ghost" icon={<RefreshCw className="size-3" aria-hidden />} onClick={() => void act(async () => setAgain(await mcpApi.reissue(organizationId, connection.id)))}>
                               Connect again
                             </Button>
-                            <Button size="sm" variant="ghost" onClick={() => void act(() => mcpApi.revoke(organizationId, connection.id))}>
-                              Revoke
-                            </Button>
+                            {/* Revoking is for a connection that works. One that never did, or no longer does, is simply deleted. */}
+                            {connection.state === "connected" && (
+                              <Button size="sm" variant="ghost" onClick={() => void act(() => mcpApi.revoke(organizationId, connection.id))}>
+                                Revoke
+                              </Button>
+                            )}
                           </>
+                        )}
+                        {connection.state !== "connected" && (
+                          <Button size="sm" variant="ghost" title="Remove it from this list. What it did stays in the record." onClick={() => void act(() => mcpApi.remove(organizationId, connection.id))}>
+                            Delete
+                          </Button>
                         )}
                       </Td>
                     </Tr>

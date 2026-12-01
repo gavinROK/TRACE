@@ -1,4 +1,4 @@
-import { BadRequestException, GoneException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, GoneException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { InfraApiClient } from "@prisma/client";
 import { randomBytes } from "node:crypto";
 import { PrismaService } from "../../prisma/prisma.service";
@@ -101,6 +101,35 @@ export class McpConnectionsService {
     const updated = await this.prisma.infraApiClient.update({ where: { id: client.id }, data: { setupCodeHash: hashClientToken(code.setupCode), setupCodeExpiresAt: code.setupCodeExpiresAt } });
     await this.auditLog.record({ organizationId, actor, action: "mcp.connection.setup-code", targetType: "InfraApiClient", targetId: client.id, outcome: "success", detail: { name: client.name, replacesToken: Boolean(client.enrolledAt) } });
     return { connection: this.view(updated), ...code };
+  }
+
+  /**
+   * Removes a connection that is no longer in use — revoked, expired, or never connected — from the list.
+   *
+   * One that still works is refused. Taking access away is "revoke": a decision, with its own record, that
+   * the client is told about in so many words. Deleting is tidying up afterwards; if it could also end a
+   * working connection, the client would simply stop being recognized and nobody would have decided that.
+   * What the connection did stays in the record, which names it; so does the fact that it was deleted.
+   */
+  async remove(organizationId: string, actor: string, clientId: string): Promise<void> {
+    const client = await this.prisma.infraApiClient.findFirst({ where: { id: clientId, organizationId, kind: "mcp" } });
+    if (!client) throw new NotFoundException("Connection not found");
+    const now = new Date();
+    const state = connectionState(client, now);
+    // Decided and done in one statement: a connection that starts working in between is not deleted.
+    const removed = await this.prisma.infraApiClient.deleteMany({
+      where: { id: client.id, organizationId, kind: "mcp", OR: [{ revokedAt: { not: null } }, { enrolledAt: null }, { expiresAt: { lte: now } }] },
+    });
+    if (removed.count === 0) throw new ConflictException("This connection still works. Revoke it first, then delete it.");
+    await this.auditLog.record({
+      organizationId,
+      actor,
+      action: "mcp.connection.delete",
+      targetType: "InfraApiClient",
+      targetId: client.id,
+      outcome: "success",
+      detail: { name: client.name, state, clientType: client.clientType, environmentIds: client.environmentIds, capabilities: client.capabilities, createdBy: client.createdBy, lastSeenAt: client.lastSeenAt },
+    });
   }
 
   /**

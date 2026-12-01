@@ -142,6 +142,7 @@ node trace-mcp.cjs connect --url https://<your TRACE>/trace-api --code <setup co
 | See whether a connection works, and why not | `node ~/.trace/mcp/<host>/<connection>/trace-mcp.cjs check` (the connect command prints the exact line) |
 | Renew access (90 days by default) or move to a new token | Settings → Integrations → the connection → **Connect again**, run the new command. The old token works until then, and never after. |
 | Take access away | Settings → Integrations → **Revoke**. Immediate. |
+| Clear old entries from the list | **Delete**, on a connection that was revoked, has expired or was never connected. One that still works must be revoked first. |
 | Let a client propose changes | Make a connection with *Read, check and propose*. A proposal waits for a person in TRACE; the client cannot approve it. |
 
 `check` reports the first stage that fails — reach TRACE, sign in,

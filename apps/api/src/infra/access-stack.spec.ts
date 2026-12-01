@@ -623,6 +623,52 @@ describeStack("access between people, organizations and programs, full stack (re
       expect([none.status, codeOf(none)]).toEqual([401, "AUTH_REQUIRED"]);
     });
 
+    it("deletes a connection that is no longer in use — and refuses one that still works, so deleting never takes access away by accident", async () => {
+      const remove = (id: string, who: Headers = people.admin) => call("DELETE", org(acme, `/mcp-connections/${id}`), who);
+      const idOf = (created: { json: Record<string, unknown> }) => String((created.json.connection as { id: string }).id);
+
+      // Never connected: there is nothing to revoke. Deleting it takes its setup code with it.
+      const unused = await connect({ name: "never used", clientType: "claude-desktop", environmentIds: [prod] });
+      expect((await remove(idOf(unused), people.operator)).status).toBe(403);
+      expect((await remove(idOf(unused), people.viewer)).status).toBe(403);
+      expect((await remove(idOf(unused), people.outsider)).status).toBe(404);
+      expect((await remove(idOf(unused), {})).status).toBe(401);
+      expect((await remove(idOf(unused))).status).toBe(204);
+      expect((await enroll(unused.json.setupCode)).status).toBe(410);
+
+      // Working: refused, by people and by the connection itself. It goes on working.
+      const live = await connect({ name: "in use", clientType: "claude-code", environmentIds: [prod] });
+      const token = bearer((await enroll(live.json.setupCode)).json.token);
+      expect((await remove(idOf(live), token)).status).toBe(403);
+      const refused = await remove(idOf(live));
+      expect(refused.status).toBe(409);
+      expect(refused.text).toContain("Revoke it first");
+      expect((await call("GET", env(prod, "/devices"), token)).status).toBe(200);
+
+      // Revoked: now it can be deleted. Its token stays refused, and it is gone from the list.
+      expect((await call("DELETE", org(acme, `/clients/${idOf(live)}`), people.admin)).status).toBe(204);
+      expect((await remove(idOf(live))).status).toBe(204);
+      expect((await remove(idOf(live))).status).toBe(404);
+      expect((await call("GET", env(prod, "/devices"), token)).status).toBe(401);
+      const listed = (await call("GET", org(acme, "/mcp-connections"), people.admin)).text;
+      expect(listed).not.toContain(idOf(live));
+      expect(listed).not.toContain(idOf(unused));
+
+      // Expired counts as no longer in use.
+      const lapsed = await connect({ name: "lapsed", clientType: "other", environmentIds: [prod] });
+      await enroll(lapsed.json.setupCode);
+      await prisma.infraApiClient.update({ where: { id: idOf(lapsed) }, data: { expiresAt: new Date(Date.now() - 1000) } });
+      expect((await remove(idOf(lapsed))).status).toBe(204);
+
+      // What it did, and that it was deleted and by whom, stays in the record.
+      const record = await prisma.infraAuditLogEntry.findFirst({ where: { action: "mcp.connection.delete", targetId: idOf(live) } });
+      expect(record).toMatchObject({ outcome: "success" });
+      expect(JSON.stringify(record?.detail)).toContain("in use");
+      // An API client that is not an MCP connection is not something this deletes.
+      const script = await call("POST", org(acme, "/clients"), people.admin, { name: "a script", environmentIds: [prod], capabilities: ["read"] });
+      expect((await remove(String(script.json.id))).status).toBe(404);
+    });
+
     // The bridge is built by `npm run bundle --workspace packages/mcp-server` (the stack runner does it first).
     const builtBridge = nodePath.resolve(__dirname, "../../../../packages/mcp-server/dist/bundle/trace-mcp.cjs");
     const itWithBridge = existsSync(builtBridge) ? it : it.skip;

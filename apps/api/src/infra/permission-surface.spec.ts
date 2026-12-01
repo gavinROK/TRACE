@@ -30,6 +30,7 @@ DELETE infra/environments/:environmentId/devices/:deviceId                      
 DELETE infra/environments/:environmentId/venya/session                                        integration.manage
 DELETE infra/organizations/:organizationId/clients/:clientId                                  organization:admin
 DELETE infra/organizations/:organizationId/invites/:inviteId                                  organization:admin
+DELETE infra/organizations/:organizationId/mcp-connections/:clientId                          organization:admin
 DELETE infra/organizations/:organizationId/members/:userId                                    organization:admin
 GET    infra/ai/settings                                                                      signed-in
 GET    infra/ai/settings/models                                                               signed-in
