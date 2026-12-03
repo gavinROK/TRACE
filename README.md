@@ -18,7 +18,7 @@ features that are not part of this repository; what is here stays MIT.
 
 ![The infrastructure list: what each device is, and how sure TRACE is](docs/screenshots/infrastructure.png)
 
-> **Status: 0.11.2, alpha.** Tested in containers and against real
+> **Status: 0.12.0, alpha.** Tested in containers and against real
 > PostgreSQL and SSH, and connected to a real Claude Desktop; **not yet
 > run on a production network, and not independently reviewed**. See
 > [where it stands](#where-it-stands) and
@@ -90,6 +90,8 @@ flowchart TB
 |---|---|
 | ![Overview](docs/screenshots/overview.png) | ![A device: what it is, and why](docs/screenshots/device.png) |
 | ![People and access](docs/screenshots/people.png) | ![Attention: what is waiting on a person](docs/screenshots/attention.png) |
+
+![Topology: every device, grouped by network and by what it is](docs/screenshots/topology.png)
 
 Screenshots are of the demonstration network — invented devices on
 documentation addresses — taken from the running application by its

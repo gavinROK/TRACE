@@ -3,6 +3,45 @@
 Notable changes, newest first. TRACE is pre-1.0: a minor version may
 need upgrade steps, which are in `docs/UPGRADING.md`.
 
+## 0.12.0
+
+### Changed
+
+- **The topology map reads as a map.** Devices used to sit in one long
+  row. They are now drawn inside a box per network — the devices whose
+  addresses start the same way — and, within it, by what they are:
+  network equipment first, then servers and storage with their guests
+  underneath the machine that hosts them, then everything else, then
+  what has not been identified yet. Each device is a card with its kind,
+  name, address and state; a device TRACE has only found, and does not
+  manage, has a dashed outline. A key on the map says what the marks
+  mean, including that a box is not a connection: lines are still drawn
+  only for links TRACE has a record of. Search finds a device by address
+  as well as by name.
+- **The overview shows the state of an environment at a glance**: one
+  bar for how many devices are online, offline and not yet checked; how
+  much of the environment is under management; and how many devices
+  there are of each kind, in proportion.
+
+### Security
+
+- **Dependencies with published advisories were updated.** Next.js
+  16.4.2 → 16.5.0 (seven advisories: responses or cached data reaching
+  the wrong client, and a bypass in image handling), body-parser 2.3.0 →
+  2.4.0 (a request that could keep the API busy), cross-spawn 7.0.6 →
+  7.1.2 (a way to run unintended commands on Windows) and, in the MCP
+  bridge, zod 3 → 4.6.7 (memory use while checking input). What
+  `npm audit` still reports is in Prisma's command-line tool — used once
+  at start-up to apply database changes, reading only the installation's
+  own configuration — and in the test runner and the linter, which an
+  installation never runs. Each needs a major upgrade and is planned as
+  its own change.
+
+### Upgrading
+
+Nothing to do beyond the usual `./deploy/trace upgrade`. A connected MCP
+client keeps working without being connected again.
+
 ## 0.11.2
 
 ### Added

@@ -120,7 +120,9 @@ test("attention, topology and activity each open", async () => {
 
   await go(owner, "Topology");
   await expect(owner.getByRole("heading", { name: "Topology" })).toBeVisible();
-  await expect(owner.locator(".react-flow__node")).toHaveCount(9);
+  // One card per device. The boxes and headings around them are part of the picture, not devices.
+  await expect(owner.locator(".react-flow__node-infraDevice")).toHaveCount(9);
+  await expect(owner.locator(".react-flow__node-mapGroup").first()).toContainText("devices");
   // Two guests on one hypervisor: two relations, drawn — and marked as inferred, because nothing read them from the hypervisor.
   await expect(owner.locator(".react-flow__edge")).toHaveCount(2);
   await expect(owner.locator(".react-flow__edge-text").first()).toHaveText("hosts (inferred)");

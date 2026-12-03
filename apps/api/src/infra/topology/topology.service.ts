@@ -30,6 +30,9 @@ export class TopologyService {
         onlineState: device.onlineState,
         enrollmentStatus: device.enrollmentStatus,
         parentDeviceId: device.parentDeviceId,
+        // Where it is, so a map can put devices that share a network together. Nothing here is a secret:
+        // the same address is in the device list this caller may already read.
+        address: device.ipAddresses[0] ?? null,
       })),
       edges: relationships.map((relationship) => ({
         id: relationship.id,

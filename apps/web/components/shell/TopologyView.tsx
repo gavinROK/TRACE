@@ -22,7 +22,7 @@ export function TopologyView({ snapshot, selectedId, onSelect }: TopologyViewPro
     const query = search.trim().toLowerCase();
     const nodes = snapshot.nodes.filter(
       (n) =>
-        (!query || n.name.toLowerCase().includes(query)) &&
+        (!query || n.name.toLowerCase().includes(query) || (n.address ?? "").includes(query)) &&
         (categoryFilter === "ALL" || n.category === categoryFilter),
     );
     const visibleIds = new Set(nodes.map((n) => n.id));
@@ -34,10 +34,10 @@ export function TopologyView({ snapshot, selectedId, onSelect }: TopologyViewPro
     <div className="flex h-full flex-col">
       <PageHeader
         title="Topology"
-        description={`${filtered.nodes.length} of ${snapshot.nodes.length} devices · solid lines are verified, dashed are inferred`}
+        description={`${filtered.nodes.length} of ${snapshot.nodes.length} devices, grouped by network and by what they are · ${snapshot.edges.length === 0 ? "no connections recorded yet" : `${snapshot.edges.length} recorded ${snapshot.edges.length === 1 ? "connection" : "connections"}`}`}
         actions={
           <>
-            <Input aria-label="Search devices" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search" className="w-48" />
+            <Input aria-label="Search devices" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name or address" className="w-48" />
             <Select aria-label="Kind" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className="w-48">
               <option value="ALL">All kinds</option>
               {categories.map((category) => (

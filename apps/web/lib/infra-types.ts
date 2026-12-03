@@ -286,6 +286,8 @@ export interface InfraTopologyNode {
   onlineState: InfraOnlineState;
   enrollmentStatus: InfraEnrollmentStatus;
   parentDeviceId: string | null;
+  /** Its first address, when one is recorded. An older server does not send it. */
+  address?: string | null;
 }
 
 export interface InfraTopologyEdge {

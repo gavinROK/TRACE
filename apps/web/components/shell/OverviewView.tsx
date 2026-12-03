@@ -78,12 +78,38 @@ export function OverviewView({ environment, summary, devices, pending, approvals
         actions={can("discovery.run") ? <Button icon={<Radar className="size-4" aria-hidden />} onClick={onOpenDiscovery}>Discover devices</Button> : undefined}
       />
       <div className="flex-1 space-y-7 overflow-y-auto p-5">
-        {/* The numbers, as one strip: counts that can be read in a glance, not a wall of cards. */}
-        <dl className="grid grid-cols-2 divide-x divide-line rounded-lg border border-line bg-panel sm:grid-cols-4" aria-label="Summary">
-          <Stat label="Devices" value={summary.totalDevices} />
-          <Stat label="Online" value={summary.onlineDevices} tone={summary.onlineDevices > 0 ? "ok" : undefined} />
-          <Stat label="Offline" value={summary.offlineDevices} tone={summary.offlineDevices > 0 ? "danger" : undefined} />
-          <Stat label="Managed" value={`${managed} of ${devices.length}`} hint="TRACE can sign in and act" />
+        {/* How things stand, as two pictures: what answers, and how much of it TRACE can actually work on. */}
+        <dl className="grid gap-4 lg:grid-cols-3" aria-label="Summary">
+          <Panel className="p-4 lg:col-span-2">
+            <div className="flex items-baseline justify-between">
+              <div>
+                <dt className="text-xs text-faint">Devices</dt>
+                <dd className="tabular text-3xl leading-tight font-semibold text-fg">{summary.totalDevices}</dd>
+              </div>
+              <p className="text-2xs text-faint">as of each device&apos;s last check</p>
+            </div>
+            <StatusBar online={summary.onlineDevices} offline={summary.offlineDevices} unknown={Math.max(0, summary.totalDevices - summary.onlineDevices - summary.offlineDevices)} />
+            <div className="mt-3 grid grid-cols-3 gap-3">
+              <Stat label="Online" value={summary.onlineDevices} tone={summary.onlineDevices > 0 ? "ok" : undefined} dot="bg-ok" />
+              <Stat label="Offline" value={summary.offlineDevices} tone={summary.offlineDevices > 0 ? "danger" : undefined} dot="bg-danger" />
+              <Stat label="Not checked" value={Math.max(0, summary.totalDevices - summary.onlineDevices - summary.offlineDevices)} dot="bg-faint" />
+            </div>
+          </Panel>
+          <Panel className="flex items-center gap-4 p-4">
+            <Coverage managed={managed} total={devices.length} />
+            <div className="min-w-0">
+              <dt className="text-xs text-faint">Managed</dt>
+              <dd className="tabular text-xl font-semibold text-fg">
+                {managed} of {devices.length}
+              </dd>
+              <p className="mt-0.5 text-2xs text-faint">TRACE can sign in and act</p>
+              {managed < devices.length && (
+                <Button variant="ghost" size="sm" className="mt-1.5 -ml-2" onClick={() => onNavigate("attention")}>
+                  What the rest need <ArrowRight className="size-3.5" aria-hidden />
+                </Button>
+              )}
+            </div>
+          </Panel>
         </dl>
 
         <Section
@@ -114,10 +140,12 @@ export function OverviewView({ environment, summary, devices, pending, approvals
               {kinds.map(([category, count]) => {
                 const Icon = KIND_ICON[category] ?? KIND_ICON.UNKNOWN;
                 return (
-                  <div key={category} className="flex h-9 items-center gap-2.5 px-4 text-xs">
-                    <Icon className="size-3.5 shrink-0 text-faint" aria-hidden />
-                    <span className="flex-1 text-muted">{KIND_LABEL[category] ?? category}</span>
-                    <span className="tabular text-fg">{count}</span>
+                  <div key={category} className="relative flex h-9 items-center gap-2.5 px-4 text-xs">
+                    {/* How much of what is here is this kind, as a faint bar behind the row. */}
+                    <span className="absolute inset-y-1 left-0 rounded-r bg-accent/10" style={{ width: `${Math.round((count / devices.length) * 100)}%` }} aria-hidden />
+                    <Icon className="relative size-3.5 shrink-0 text-muted" aria-hidden />
+                    <span className="relative flex-1 text-muted">{KIND_LABEL[category] ?? category}</span>
+                    <span className="tabular relative text-fg">{count}</span>
                   </div>
                 );
               })}
@@ -158,13 +186,47 @@ export function OverviewView({ environment, summary, devices, pending, approvals
   );
 }
 
-function Stat({ label, value, tone, hint }: { label: string; value: string | number; tone?: "ok" | "danger"; hint?: string }) {
+function Stat({ label, value, tone, dot }: { label: string; value: string | number; tone?: "ok" | "danger"; dot: string }) {
   return (
-    <div className="px-4 py-3">
-      <dt className="text-xs text-faint">{label}</dt>
+    <div>
+      <dt className="flex items-center gap-1.5 text-xs text-faint">
+        <span className={`size-2 rounded-full ${dot}`} aria-hidden />
+        {label}
+      </dt>
       <dd className={`tabular mt-0.5 text-xl font-semibold ${tone === "ok" ? "text-ok" : tone === "danger" ? "text-danger" : "text-fg"}`}>{value}</dd>
-      {hint && <p className="text-2xs text-faint">{hint}</p>}
     </div>
+  );
+}
+
+/** What answers, what does not, and what has not been asked — as proportions of one bar. */
+function StatusBar({ online, offline, unknown }: { online: number; offline: number; unknown: number }) {
+  const total = online + offline + unknown;
+  const part = (count: number) => `${total > 0 ? (count / total) * 100 : 0}%`;
+  return (
+    <div className="mt-3 flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-raised-strong" role="img" aria-label={`${online} online, ${offline} offline, ${unknown} not checked`}>
+      {online > 0 && <span className="bg-ok" style={{ width: part(online) }} />}
+      {offline > 0 && <span className="bg-danger" style={{ width: part(offline) }} />}
+      {unknown > 0 && <span className="bg-faint/60" style={{ width: part(unknown) }} />}
+    </div>
+  );
+}
+
+/** How much of what is here TRACE can work on, as a ring. */
+function Coverage({ managed, total }: { managed: number; total: number }) {
+  const percent = total > 0 ? Math.round((managed / total) * 100) : 0;
+  const radius = 26;
+  const around = 2 * Math.PI * radius;
+  return (
+    <svg viewBox="0 0 64 64" className="size-20 shrink-0" role="img" aria-label={`${percent}% of devices are managed`}>
+      <circle cx="32" cy="32" r={radius} fill="none" strokeWidth="6" className="stroke-raised-strong" />
+      {/* Nothing managed draws nothing: a rounded line of no length is still a dot. */}
+      {percent > 0 ? (
+        <circle cx="32" cy="32" r={radius} fill="none" strokeWidth="6" strokeLinecap="round" className={percent === 100 ? "stroke-ok" : "stroke-accent"} strokeDasharray={`${(percent / 100) * around} ${around}`} transform="rotate(-90 32 32)" />
+      ) : null}
+      <text x="32" y="36" textAnchor="middle" className="fill-fg text-[13px] font-semibold">
+        {percent}%
+      </text>
+    </svg>
   );
 }
 

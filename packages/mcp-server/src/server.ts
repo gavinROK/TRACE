@@ -175,7 +175,7 @@ export function createServer(client: TraceClient): McpServer {
       deviceId: z.string(),
       action: z.string(),
       confirm: z.boolean().optional(),
-      params: z.record(z.unknown()).optional(),
+      params: z.record(z.string(), z.unknown()).optional(),
     },
     async ({ environmentId, deviceId, action, confirm, params }) =>
       jsonResult(
@@ -276,7 +276,7 @@ export function createServer(client: TraceClient): McpServer {
         "storage_overview",
         "neighbor_table",
       ]),
-      params: z.record(z.unknown()).optional(),
+      params: z.record(z.string(), z.unknown()).optional(),
     },
     async ({ environmentId, deviceId, name, params }) =>
       jsonResult(

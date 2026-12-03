@@ -85,7 +85,7 @@ export function DeviceEditForm({
       </div>
       <LabeledInput label="Manufacturer" value={manufacturer} onChange={setManufacturer} />
       <LabeledInput label="Model" value={model} onChange={setModel} />
-      <LabeledInput label="Management IP / hostname(s) — comma separated" value={ip} onChange={setIp} placeholder="192.168.0.70" />
+      <LabeledInput label="Management IP / hostname(s) — comma separated" value={ip} onChange={setIp} placeholder="192.168.1.10" />
       <LabeledInput label="MAC address(es) — comma separated" value={mac} onChange={setMac} />
       <LabeledInput label="Management port" value={port} onChange={setPort} placeholder="e.g. 22, 8006, 161" />
       <div>

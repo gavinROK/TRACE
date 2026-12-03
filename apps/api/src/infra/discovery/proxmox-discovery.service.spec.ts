@@ -106,17 +106,17 @@ describe("ProxmoxDiscoveryService", () => {
   });
 
   it("an address the guest merely reports joins it to a bare imported address — but never to a device that carries access", async () => {
-    const guests = [vm("ai01", 110, { reportedAddresses: ["192.168.0.70"] })];
+    const guests = [vm("ai01", 110, { reportedAddresses: ["192.168.0.90"] })];
 
-    const bare = build(guests, [{ id: "imported", name: "192.168.0.70", ipAddresses: ["192.168.0.70"] }]);
+    const bare = build(guests, [{ id: "imported", name: "192.168.0.90", ipAddresses: ["192.168.0.90"] }]);
     await expect(bare.service.discoverFromHypervisor("env1", "user:u1", "hv1")).resolves.toMatchObject({ created: 0, recognized: 1, possibleDuplicates: [] });
     expect(bare.named("ai01")).toMatchObject({ id: "imported" });
 
-    const enrolled = build(guests, [{ id: "enrolled", name: "gpu-box", ipAddresses: ["192.168.0.70"], managementProtocols: ["SSH"] }]);
+    const enrolled = build(guests, [{ id: "enrolled", name: "gpu-box", ipAddresses: ["192.168.0.90"], managementProtocols: ["SSH"] }]);
     enrolled.enroll("enrolled");
     const result = await enrolled.service.discoverFromHypervisor("env1", "user:u1", "hv1");
     expect(result).toMatchObject({ created: 1, recognized: 0 });
-    expect(result.possibleDuplicates).toEqual([expect.objectContaining({ guest: "ai01", device: "gpu-box", because: expect.stringContaining("192.168.0.70") })]);
+    expect(result.possibleDuplicates).toEqual([expect.objectContaining({ guest: "ai01", device: "gpu-box", because: expect.stringContaining("192.168.0.90") })]);
     expect(enrolled.named("gpu-box")).toMatchObject({ providerRef: null, parentDeviceId: null }); // untouched
     expect(enrolled.named("ai01")).toMatchObject({ ipAddresses: [] }); // and the new row does not claim an address another device holds
   });

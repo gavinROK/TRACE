@@ -1,6 +1,6 @@
 # Known limitations
 
-What TRACE does not do, or does not do well, as of 0.11.2.
+What TRACE does not do, or does not do well, as of 0.12.0.
 
 ## What has and has not been verified
 
@@ -91,8 +91,11 @@ outside the project.
   them and TRACE does not invent them.
 - A device's page cannot be linked to directly.
 - An environment cannot be renamed or removed from the interface.
-- The topology lays devices out in one row per level; on a large
-  network it needs zooming.
+- The topology groups devices by the first three numbers of their
+  address, as a stand-in for "the same network". TRACE does not know
+  the real subnets or VLANs, so a network that is larger, smaller or
+  split differently is drawn as that guess. IPv6-only devices share one
+  group. A large network still needs zooming.
 
 ## Operation
 

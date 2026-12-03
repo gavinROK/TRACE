@@ -849,9 +849,13 @@ output is returned once to the person who ran it and never stored
 - **No interactive terminal session** (a real PTY/streaming shell) — the
   console runs one command at a time and returns its full output once
   finished, not a live interactive shell.
-- **The topology layout (`lib/infra-layout.ts`) is a simple BFS layered
-  layout**, fine for a homelab-scale topology (tens of devices); a denser
-  environment would want a real graph-layout library.
+- **The topology layout (`lib/infra-layout.ts`) is a hand-written grid**:
+  a box per address prefix (the first three numbers of an IPv4 address —
+  a guess at "the same network", not knowledge of subnets), and inside
+  it one band per kind of device, wrapping at five columns, with guests
+  placed under their host. Fine for tens of devices; a denser
+  environment, or one with real links between switches, would want a
+  graph-layout library.
 - **Approving an AI-proposed action does not resume that turn's model
   conversation for a narrated follow-up** — see the AI assistant
   section above. The result is a UI card, not a generated sentence;

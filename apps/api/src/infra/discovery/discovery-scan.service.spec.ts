@@ -157,8 +157,8 @@ describe("DiscoveryScanService", () => {
     });
 
     it("flags a candidate already in inventory instead of treating it as new", async () => {
-      prisma.infraDevice.findMany.mockResolvedValue([{ id: "d1", name: "beelink", ipAddresses: ["192.168.0.70"] }]);
-      networkDiscovery.listArpNeighbors.mockResolvedValue([{ ip: "192.168.0.70", mac: "bc:24:11:aa:bb:cc" }]);
+      prisma.infraDevice.findMany.mockResolvedValue([{ id: "d1", name: "beelink", ipAddresses: ["192.168.0.90"] }]);
+      networkDiscovery.listArpNeighbors.mockResolvedValue([{ ip: "192.168.0.90", mac: "bc:24:11:aa:bb:cc" }]);
       networkDiscovery.runNmapPingSweep.mockRejectedValue(new Error("nmap not installed"));
 
       const result = await service.scanSubnet("env1");
