@@ -17,7 +17,9 @@ import type {
   InfraDeviceSummary,
   InfraEnvironment,
   InfraMetricSample,
+  InfraTopologyEdge,
   InfraTopologySnapshot,
+  MapPosition,
   PlanStatus,
   SapStep,
   SapPending,
@@ -113,6 +115,14 @@ export const infraApi = {
     infraFetch<InfraEnvironment>("/infra/environments", { method: "POST", body: JSON.stringify({ name, slug, description }) }),
 
   getTopology: (environmentId: string) => infraFetch<InfraTopologySnapshot>(`/infra/environments/${environmentId}/topology`),
+  // The map is arranged by people: connections they draw, and where they put devices. A program cannot call these.
+  addTopologyLink: (environmentId: string, fromDeviceId: string, toDeviceId: string) =>
+    infraFetch<InfraTopologyEdge>(`/infra/environments/${environmentId}/topology/links`, { method: "POST", body: JSON.stringify({ fromDeviceId, toDeviceId }) }),
+  removeTopologyLink: (environmentId: string, relationshipId: string) =>
+    infraFetch<void>(`/infra/environments/${environmentId}/topology/links/${relationshipId}`, { method: "DELETE" }),
+  placeDevices: (environmentId: string, positions: Record<string, MapPosition | null>) =>
+    infraFetch<{ positions: Record<string, MapPosition> }>(`/infra/environments/${environmentId}/topology/layout`, { method: "PATCH", body: JSON.stringify({ positions }) }),
+  resetTopologyLayout: (environmentId: string) => infraFetch<void>(`/infra/environments/${environmentId}/topology/layout`, { method: "DELETE" }),
   getDashboardSummary: (environmentId: string) =>
     infraFetch<InfraDashboardSummary>(`/infra/environments/${environmentId}/devices/summary`),
 

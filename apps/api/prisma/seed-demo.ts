@@ -88,6 +88,18 @@ async function main() {
       update: {},
     });
   }
+  // What hangs off what, as a person would draw it on the map. Discovery does not establish these,
+  // so they are recorded as drawn by hand — never as something TRACE observed.
+  for (const demo of DEMO_DEVICES) {
+    const from = demo.uplink ? ids.get(demo.uplink) : undefined;
+    const to = ids.get(demo.name);
+    if (!from || !to) continue;
+    await prisma.infraRelationship.upsert({
+      where: { fromDeviceId_toDeviceId_type: { fromDeviceId: from, toDeviceId: to, type: "CONNECTED_TO" } },
+      create: { environmentId: environment.id, fromDeviceId: from, toDeviceId: to, type: "CONNECTED_TO", kind: "MANUAL", createdBy: "system:demo", notes: "Demonstration data: drawn by hand, as a person would." },
+      update: {},
+    });
+  }
   console.log(`Demo Lab: ${DEMO_DEVICES.length} devices in organization "${organization.name}".`);
 }
 

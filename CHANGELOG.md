@@ -3,6 +3,42 @@
 Notable changes, newest first. TRACE is pre-1.0: a minor version may
 need upgrade steps, which are in `docs/UPGRADING.md`.
 
+## 0.13.0
+
+### Added
+
+- **The topology is a tree you can arrange.** Devices that hang off one
+  another are drawn as branches, left to right: the gateway, what is
+  plugged into it, what is plugged into that, a hypervisor's guests
+  beside it. A branch folds away with one click.
+- **You can say how your network is wired.** Drag the dot on a device's
+  right edge onto another device — or use **Connect devices**, which
+  needs no dragging — to say the second is plugged into the first.
+  TRACE records it as *drawn by a person*, shows it differently from
+  what it read from a device or concluded itself, and says which when a
+  line is clicked. It never draws a connection on its own, and no
+  program can: an AI client reads the map, with where each line came
+  from, and cannot add to it.
+- **Devices stay where you put them.** Drag a device anywhere; its place
+  is kept on the server for everyone who can see the environment.
+  **Tidy up** puts everything back where TRACE would place it.
+- Operators and admins arrange the map. Viewers see it and can fold
+  branches; they cannot move or connect anything, and the server refuses
+  them if they try.
+
+### Changed
+
+- Devices with no connection to anything are still grouped by network
+  and by kind, now under a heading that says so.
+- The demonstration network draws its own wiring by hand, so `./deploy/trace
+  demo` shows a tree.
+- The map carries the credit of the library that draws it (React Flow).
+
+### Upgrading
+
+`./deploy/trace upgrade`. One migration, additive — see
+`docs/UPGRADING.md`.
+
 ## 0.12.0
 
 ### Changed

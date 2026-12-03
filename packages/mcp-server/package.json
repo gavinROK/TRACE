@@ -1,6 +1,6 @@
 {
   "name": "@trace/mcp-server",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "private": true,
   "description": "MCP server exposing TRACE's infrastructure control plane to Claude, over the same REST API the browser UI uses.",
   "main": "dist/index.js",

@@ -125,7 +125,7 @@ function WorkspaceFrame({ me, onLogout, environment, environments, onSelectEnvir
                 {activeView === "devices" && (
                   <DevicesView environmentId={environment.id} devices={devices} selectedId={selectedDeviceId} onSelect={openDevice} onChanged={refresh} onOpenDiscovery={() => setDiscoveryOpen(true)} />
                 )}
-                {activeView === "topology" && <TopologyView snapshot={snapshot} selectedId={selectedDeviceId} onSelect={openDevice} />}
+                {activeView === "topology" && <TopologyView environmentId={environment.id} snapshot={snapshot} selectedId={selectedDeviceId} onSelect={openDevice} onChanged={refresh} />}
                 {activeView === "activity" && <ActivityView environmentId={environment.id} devices={devices} onSelectDevice={openDevice} />}
                 {activeView === "settings" && <SettingsView me={me} environment={environment} environments={environments} onLogout={onLogout} onInventoryChanged={refresh} />}
               </>

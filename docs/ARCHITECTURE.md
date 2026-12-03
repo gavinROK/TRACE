@@ -42,7 +42,7 @@ control plane" section comment for the full data model.
 | `actions` | `performAction` dispatch (start/stop/reboot a VM, SSH service/package actions, …), with a confirm-gate for destructive actions. |
 | `diagnostics` | `runDiagnostic` dispatch — the fixed, read-only inspection catalog (TRACE v0.5); never approval-gated. |
 | `monitoring` | Scheduled + on-demand polling that calls a connector's `getHealth`/`getMetrics` and persists real samples. |
-| `topology` | Assembles the graph (nodes + verified/inferred edges) the frontend renders. |
+| `topology` | The map: devices, the relationships between them — each saying whether it was read from a device (`VERIFIED`), concluded (`INFERRED`) or drawn by a person (`MANUAL`) — and where people put devices. Only a person can draw or remove a connection or move a device; a program reads (ADR 0017). |
 | `audit` | The security/audit trail — every credential change, command, and action. |
 | `auth` | Password + WebAuthn login, cookie sessions, and the combined guard the MCP service token also goes through. |
 | `ai` | The native AI assistant (TRACE v0.3) — see "Two AI integration surfaces" below. |
@@ -849,12 +849,14 @@ output is returned once to the person who ran it and never stored
 - **No interactive terminal session** (a real PTY/streaming shell) — the
   console runs one command at a time and returns its full output once
   finished, not a live interactive shell.
-- **The topology layout (`lib/infra-layout.ts`) is a hand-written grid**:
-  a box per address prefix (the first three numbers of an IPv4 address —
-  a guess at "the same network", not knowledge of subnets), and inside
-  it one band per kind of device, wrapping at five columns, with guests
-  placed under their host. Fine for tens of devices; a denser
-  environment, or one with real links between switches, would want a
+- **The topology layout (`lib/infra-layout.ts`) is hand-written** (ADR
+  0017): a left-to-right tree for devices that hang off one another —
+  from relationships on record, whether read from a device, concluded,
+  or drawn by a person — and, for devices with no relationship, a box
+  per address prefix (the first three numbers of an IPv4 address: a
+  guess at "the same network", not knowledge of subnets) with one band
+  per kind. Where a person put a device wins over both. Tested with
+  180 devices; a network with real meshes between switches would want a
   graph-layout library.
 - **Approving an AI-proposed action does not resume that turn's model
   conversation for a narrated follow-up** — see the AI assistant

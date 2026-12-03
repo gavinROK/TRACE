@@ -4,6 +4,33 @@ What changes when you move between versions: migrations to apply,
 settings that appear, and behaviour that is different afterwards.
 Newest first.
 
+## 0.13.0 — a topology people arrange (3 Dec 2026)
+
+`./deploy/trace upgrade` (backs up first, builds, migrates, restarts).
+From source: `npm install`, then `npx prisma migrate deploy` in
+`apps/api`.
+
+One migration, `20261203010000_topology_manual_links_and_layout`. It is
+additive:
+
+- the kind of a relationship can now be `MANUAL` (drawn by a person),
+  and a relationship records who drew it. Existing relationships are
+  untouched;
+- a new table, `infra_topology_layouts`, keeps where people put devices
+  on the map — one row per environment, created the first time someone
+  moves a device.
+
+Nothing changes for an existing map until someone arranges it. A
+program reading the topology (an MCP client, an API client) now also
+receives `layout.positions` and may see relationships of kind `MANUAL`;
+a client that only knew `VERIFIED` and `INFERRED` should treat `MANUAL`
+as "a person said so, TRACE did not observe it".
+
+## 0.12.0 — interface, dependencies (2 Dec 2026)
+
+`./deploy/trace upgrade`. No migration and nothing to do afterwards. A
+connected MCP client keeps working without being connected again.
+
 ## 0.11.1 — connecting MCP clients after an upgrade (1 Dec 2026)
 
 `./deploy/trace upgrade`. No migration. The proxy is re-created (a

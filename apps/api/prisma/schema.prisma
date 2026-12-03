@@ -476,6 +476,7 @@ model InfraEnvironment {
   commandRuns  InfraCommandRun[]
   auditEntries InfraAuditLogEntry[]
   relationships InfraRelationship[]
+  topologyLayout InfraTopologyLayout?
   aiConversations AiConversation[]
   credentialEnrollmentSessions CredentialEnrollmentSession[]
 
@@ -652,6 +653,10 @@ enum InfraRelationshipKind {
   /// A best-effort guess (e.g. "on the same subnet") that a human should
   /// confirm or correct — never rendered the same as VERIFIED.
   INFERRED
+  /// Drawn on the map by a person (ADR 0017). TRACE did not observe it
+  /// and does not vouch for it: it is shown as theirs, only a person can
+  /// add or remove one, and no program — an AI included — can.
+  MANUAL
 }
 
 enum InfraRelationshipType {
@@ -671,11 +676,29 @@ model InfraRelationship {
   type          InfraRelationshipType
   kind          InfraRelationshipKind  @default(INFERRED)
   notes         String?
+  /// Who drew it, for a MANUAL relationship ("user:<id>"). Null for what
+  /// TRACE recorded itself.
+  createdBy     String?
   createdAt     DateTime               @default(now())
 
   @@unique([fromDeviceId, toDeviceId, type])
   @@index([environmentId])
   @@map("infra_relationships")
+}
+
+/// Where people put devices on the topology map (ADR 0017). One row per
+/// environment: the map is shared by everyone who can see the
+/// environment, like the inventory it draws. Only devices someone moved
+/// are listed; everything else is laid out automatically.
+model InfraTopologyLayout {
+  environment   InfraEnvironment @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+  environmentId String           @id
+  /// { "<deviceId>": { "x": number, "y": number } }
+  positions     Json
+  updatedBy     String
+  updatedAt     DateTime         @updatedAt
+
+  @@map("infra_topology_layouts")
 }
 
 /// A secret (SSH key passphrase, Proxmox API token, SNMPv3 auth/priv

@@ -295,12 +295,21 @@ export interface InfraTopologyEdge {
   from: string;
   to: string;
   type: "HOSTS" | "CONNECTED_TO" | "DEPENDS_ON";
-  kind: "VERIFIED" | "INFERRED";
+  /** Where it came from. VERIFIED: read from a system that knows. INFERRED: concluded by TRACE.
+   * MANUAL: drawn on the map by a person — TRACE did not observe it. */
+  kind: "VERIFIED" | "INFERRED" | "MANUAL";
+}
+
+export interface MapPosition {
+  x: number;
+  y: number;
 }
 
 export interface InfraTopologySnapshot {
   nodes: InfraTopologyNode[];
   edges: InfraTopologyEdge[];
+  /** Where people put devices. Only devices someone moved are listed. */
+  layout?: { positions: Record<string, MapPosition> };
   summary: InfraDashboardSummary;
 }
 

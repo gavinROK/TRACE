@@ -96,6 +96,34 @@ see `docs/ARCHITECTURE.md` "Known limitations"). Pin a fingerprint
 explicitly via `hostKeyFingerprint` in the payload if you want that
 checked from the very first connection instead.
 
+## The map: arranging the topology
+
+**Topology** draws your devices as a tree where TRACE has a record of
+what hangs off what, and in boxes by network where it has none. On its
+own TRACE records only what a hypervisor reports about its guests — it
+does not find out how your switches and servers are wired. You tell it.
+
+- **Say what is plugged into what.** Hover a device: a dot appears on
+  its right edge. Drag the dot onto the device that is plugged into it
+  (drag from the switch onto the server). Or use **Connect devices** and
+  pick the two from lists. The line is recorded as *drawn by a person*.
+- **Take one back.** Click the line and choose **Remove connection**, or
+  remove it from the list in **Connect devices**. Lines TRACE read from
+  a device cannot be removed by hand; they go when the device stops
+  reporting them.
+- **Move things.** Drag a device anywhere. It stays there, for everyone
+  who can see the environment. **Tidy up** forgets every place and lays
+  the map out again.
+- **Fold a branch.** The small counter under a device hides or shows
+  what hangs off it. Folding is only how you are looking at the map; it
+  is not saved and nobody else sees it.
+
+How a line is drawn says where it came from: solid blue was read from a
+device, dashed was concluded by TRACE, solid grey was drawn by a person.
+Operators and admins arrange the map; viewers read it. A program — an
+AI client included — reads the map, with where each line came from, and
+cannot change it.
+
 ## Connecting Claude (MCP)
 
 TRACE's primary AI integration path — no Anthropic API key needed, works

@@ -22,6 +22,7 @@ and marks the earlier one superseded.
 | [0013](0013-organizations-roles-and-programs.md) | Who may see and do what: organizations own environments, people have a role in each, programs get their own limited tokens; enforced by the server, closed by default | **Accepted** |
 | [0014](0014-interface-design-system-and-web-tests.md) | The interface: one design system in tokens, navigation by purpose, a device as a workspace; component tests and a real-browser walk-through in the repository | **Accepted** |
 | [0016](0016-mcp-connections.md) | Connecting an MCP client: one connection per client made by a person, read-only by default; a single-use setup code instead of a token in anyone's hands; the installation serves its own bridge and installer; certificate verification never turned off; stdio through a local bridge, Streamable HTTP evaluated and deferred | Accepted, built |
+| [0017](0017-topology-arranged-by-people.md) | The topology: branches from recorded relationships; a connection may be drawn by a person and only by a person, and says so; where devices are put is kept per environment; TRACE never invents a link | Accepted, built |
 
 Earlier decisions recorded in `docs/ARCHITECTURE.md` before this
 directory existed: *Access model* (protocol vs. route; routes created

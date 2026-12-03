@@ -35,6 +35,9 @@ const main = (page: Page) => page.getByRole("navigation", { name: "Main" });
 // By the start of the name: "Attention" carries a count of what is waiting after it.
 const go = (page: Page, name: string) => main(page).getByRole("button", { name: new RegExp(`^${name}`) }).click();
 const row = (page: Page, device: string) => page.getByRole("row", { name: `Open ${device}` });
+/** Device cards on the map, and the one for a device by name. */
+const cards = (page: Page) => page.locator(".react-flow__node-infraDevice");
+const card = (page: Page, device: string) => cards(page).filter({ has: page.getByText(device, { exact: true }) });
 
 /** A request made by the page itself, with the page's own session — to see what the server says, not what the interface offers. */
 async function asPage(page: Page, method: string, path: string, body?: unknown): Promise<{ status: number; json: unknown }> {
@@ -121,16 +124,95 @@ test("attention, topology and activity each open", async () => {
   await go(owner, "Topology");
   await expect(owner.getByRole("heading", { name: "Topology" })).toBeVisible();
   // One card per device. The boxes and headings around them are part of the picture, not devices.
-  await expect(owner.locator(".react-flow__node-infraDevice")).toHaveCount(9);
-  await expect(owner.locator(".react-flow__node-mapGroup").first()).toContainText("devices");
-  // Two guests on one hypervisor: two relations, drawn — and marked as inferred, because nothing read them from the hypervisor.
-  await expect(owner.locator(".react-flow__edge")).toHaveCount(2);
+  await expect(cards(owner)).toHaveCount(9);
+  // Two guests on one hypervisor, marked as inferred because nothing read them from the hypervisor —
+  // and five connections the demonstration draws by hand, as a person would.
+  await expect(owner.locator(".react-flow__edge")).toHaveCount(7);
   await expect(owner.locator(".react-flow__edge-text").first()).toHaveText("hosts (inferred)");
+  await expect(owner.getByText("9 of 9 devices · 7 connections (5 drawn by hand)")).toBeVisible();
+  // Branches read left to right: the gateway, what hangs off it, what hangs off that.
+  const left = async (name: string) => (await card(owner, name).boundingBox())!.x;
+  expect(await left("gateway")).toBeLessThan(await left("core-switch"));
+  expect(await left("core-switch")).toBeLessThan(await left("pve1"));
+  expect(await left("pve1")).toBeLessThan(await left("web-1"));
+  // The one device nobody connected to anything is in its network's box, not in a branch.
+  await expect(owner.locator(".react-flow__node-mapGroup")).toHaveCount(1);
+  await expect(owner.locator(".react-flow__node-mapGroup")).toContainText("1 device");
   await shot(owner, "07-topology");
 
   await go(owner, "Activity");
   await expect(owner.getByRole("heading", { name: "Activity" })).toBeVisible();
   await shot(owner, "08-activity");
+});
+
+test("the map is arranged by hand: a branch folds, a device stays where it is put, a connection is drawn and taken back", async () => {
+  const [{ id }] = (await asPage(owner, "GET", "/infra/environments")).json as { id: string }[];
+  const kept = async () => ((await asPage(owner, "GET", `/infra/environments/${id}/topology`)).json as { layout: { positions: Record<string, unknown> }; edges: { kind: string }[] });
+  await go(owner, "Topology");
+
+  // Folding a branch away hides everything under it, at every level; nothing about the network changes.
+  await owner.getByRole("button", { name: "Hide what is under core-switch" }).click();
+  await expect(cards(owner)).toHaveCount(3);
+  await owner.getByRole("button", { name: "Show the 6 devices under core-switch" }).click();
+  await expect(cards(owner)).toHaveCount(9);
+
+  // A device dragged somewhere stays there: the place is kept by the server, not by this browser.
+  expect((await kept()).layout.positions).toEqual({});
+  const stray = (await card(owner, "192.0.2.57").boundingBox())!;
+  await owner.mouse.move(stray.x + 60, stray.y + stray.height / 2);
+  await owner.mouse.down();
+  await owner.mouse.move(stray.x + 260, stray.y - 80, { steps: 12 });
+  await owner.mouse.up();
+  await expect(owner.getByRole("button", { name: "Tidy up" })).toBeVisible();
+  await expect.poll(async () => Object.keys((await kept()).layout.positions).length).toBe(1);
+  const moved = (await card(owner, "192.0.2.57").boundingBox())!;
+  expect(moved.x).toBeGreaterThan(stray.x + 150);
+  await owner.reload();
+  await go(owner, "Topology");
+  await expect(owner.getByRole("button", { name: "Tidy up" })).toBeVisible();
+
+  // Dragging the dot on one device onto another says the second hangs off the first.
+  await card(owner, "core-switch").hover();
+  const dot = (await card(owner, "core-switch").locator(".react-flow__handle.source").boundingBox())!;
+  const target = (await card(owner, "192.0.2.57").boundingBox())!;
+  await owner.mouse.move(dot.x + dot.width / 2, dot.y + dot.height / 2);
+  await owner.mouse.down();
+  await owner.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 15 });
+  await owner.mouse.up();
+  await expect(owner.locator(".react-flow__edge")).toHaveCount(8);
+  await expect(owner.getByText("9 of 9 devices · 8 connections (6 drawn by hand)")).toBeVisible();
+  // Everything is in a branch now, so there is no box of unconnected devices.
+  await expect(owner.locator(".react-flow__node-mapGroup")).toHaveCount(0);
+  expect((await kept()).edges.filter((edge) => edge.kind === "MANUAL")).toHaveLength(6);
+  await shot(owner, "07b-topology-arranged");
+
+  // The same connection cannot be drawn twice, and the server says so whatever the interface does.
+  const nodes = ((await asPage(owner, "GET", `/infra/environments/${id}/topology`)).json as { nodes: { id: string; name: string }[] }).nodes;
+  const idOf = (name: string) => nodes.find((node) => node.name === name)!.id;
+  expect((await asPage(owner, "POST", `/infra/environments/${id}/topology/links`, { fromDeviceId: idOf("192.0.2.57"), toDeviceId: idOf("core-switch") })).status).toBe(409);
+  expect((await asPage(owner, "POST", `/infra/environments/${id}/topology/links`, { fromDeviceId: idOf("web-1"), toDeviceId: idOf("gateway") })).status).toBe(409);
+
+  // A line says what it is and where it came from. One TRACE recorded is not anyone's to remove.
+  await owner.locator(".react-flow__edge-textwrapper").first().click();
+  const selected = owner.getByRole("region", { name: "Selected connection" });
+  await expect(selected).toContainText("concluded by TRACE, not confirmed");
+  await expect(selected.getByRole("button", { name: "Remove connection" })).toHaveCount(0);
+  await selected.getByRole("button", { name: "Close" }).click();
+
+  // What a person drew can be taken back, here without dragging or aiming at a line.
+  await owner.getByRole("button", { name: "Connect devices" }).click();
+  const dialog = owner.getByRole("dialog", { name: "Connect devices" });
+  await expect(dialog.getByRole("list", { name: "Connections drawn by hand" }).getByRole("listitem")).toHaveCount(6);
+  await dialog.getByRole("button", { name: "Remove the connection between core-switch and 192.0.2.57" }).click();
+  await expect(dialog.getByRole("list", { name: "Connections drawn by hand" }).getByRole("listitem")).toHaveCount(5);
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(owner.locator(".react-flow__edge")).toHaveCount(7);
+
+  // Tidying up forgets where things were put, after asking.
+  await owner.getByRole("button", { name: "Tidy up" }).click();
+  await owner.getByRole("dialog", { name: "Tidy up the map?" }).getByRole("button", { name: "Tidy up" }).click();
+  await expect(owner.getByRole("button", { name: "Tidy up" })).toHaveCount(0);
+  expect((await kept()).layout.positions).toEqual({});
 });
 
 test("the owner invites someone to look, and nothing more", async () => {
@@ -178,6 +260,12 @@ test("the invited person chooses their own password and gets a read-only interfa
   await expect(row(viewer, "tank")).toBeVisible();
   await expect(viewer.getByRole("button", { name: "Add device" })).toHaveCount(0);
   await expect(viewer.getByRole("button", { name: "Discover" })).toHaveCount(0);
+  // The map can be read and folded, not rearranged: nothing to drag, nothing to connect.
+  await go(viewer, "Topology");
+  await expect(cards(viewer)).toHaveCount(9);
+  await expect(viewer.getByRole("button", { name: "Connect devices" })).toHaveCount(0);
+  await expect(viewer.locator(".react-flow__node-infraDevice.draggable")).toHaveCount(0);
+  await expect(viewer.locator(".react-flow__handle.source.connectable")).toHaveCount(0);
   await go(viewer, "Settings");
   await expect(viewer.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "People and access" })).toHaveCount(0);
   await shot(viewer, "10-viewer");
@@ -190,6 +278,10 @@ test("the invited person chooses their own password and gets a read-only interfa
   expect((await asPage(viewer, "POST", `/infra/environments/${id}/devices`, { name: "intruder", category: "SERVER" })).status).toBe(403);
   expect((await asPage(viewer, "POST", `/infra/environments/${id}/discovery/scan`, {})).status).toBe(403);
   expect((await asPage(viewer, "GET", `/infra/environments/${id}/audit-log`)).status).toBe(403);
+  const map = (await asPage(viewer, "GET", `/infra/environments/${id}/topology`)).json as { nodes: { id: string }[]; edges: { id: string; kind: string }[] };
+  expect((await asPage(viewer, "POST", `/infra/environments/${id}/topology/links`, { fromDeviceId: map.nodes[0].id, toDeviceId: map.nodes[1].id })).status).toBe(403);
+  expect((await asPage(viewer, "PATCH", `/infra/environments/${id}/topology/layout`, { positions: { [map.nodes[0].id]: { x: 1, y: 1 } } })).status).toBe(403);
+  expect((await asPage(viewer, "DELETE", `/infra/environments/${id}/topology/links/${map.edges.find((edge) => edge.kind === "MANUAL")!.id}`)).status).toBe(403);
   expect((await asPage(viewer, "GET", `/infra/organizations/${organizationId}/members`)).status).toBe(403);
   expect((await asPage(viewer, "POST", `/infra/organizations/${organizationId}/invites`, { email: "friend@example.test", role: "OWNER" })).status).toBe(403);
   await viewer.context().close();

@@ -325,6 +325,138 @@ describeStack("access between people, organizations and programs, full stack (re
 
   // ---------------------------------------------------------------------
 
+  // ---------------------------------------------------------------------
+  describe("the map people arrange: connections drawn by hand, and where devices are put (ADR 0017)", () => {
+    const program: Headers = { Authorization: `Bearer ${SHARED_TOKEN}` };
+    const made: string[] = [];
+    let gateway: string;
+    let coreSwitch: string;
+    let server: string;
+    let guest: string;
+    type Edge = { id: string; from: string; to: string; type: string; kind: string };
+    const topology = async (headers: Headers, environmentId = prod) => (await call("GET", env(environmentId, "/topology"), headers)).json as unknown as { edges: Edge[]; layout: { positions: Record<string, { x: number; y: number }> } };
+    const link = (headers: Headers, fromDeviceId: string, toDeviceId: string, environmentId = prod) => call("POST", env(environmentId, "/topology/links"), headers, { fromDeviceId, toDeviceId });
+    const place = (headers: Headers, positions: unknown, environmentId = prod) => call("PATCH", env(environmentId, "/topology/layout"), headers, { positions });
+
+    beforeAll(async () => {
+      const device = async (name: string) => {
+        const created = await call("POST", env(prod, "/devices"), people.operator, { name, category: "SERVER" });
+        expect(created.status).toBe(201);
+        made.push(String(created.json.id));
+        return String(created.json.id);
+      };
+      gateway = await device("map-gateway");
+      coreSwitch = await device("map-switch");
+      server = await device("map-server");
+      guest = await device("map-guest");
+    });
+
+    afterAll(async () => {
+      for (const id of made) await call("DELETE", env(prod, `/devices/${id}`), people.owner);
+      await call("DELETE", env(prod, "/topology/layout"), people.owner);
+    });
+
+    it("an operator draws a connection: it is kept as drawn by a person, and everyone who can see the environment sees it — a program too", async () => {
+      const drawn = await link(people.operator, gateway, coreSwitch);
+      expect(drawn.status).toBe(201);
+      expect(drawn.json).toEqual({ id: expect.any(String), from: gateway, to: coreSwitch, type: "CONNECTED_TO", kind: "MANUAL" });
+
+      for (const reader of [people.viewer, people.admin, program]) {
+        // The kind says where it came from. Who drew it is in the audit log, not handed to whoever reads the map.
+        expect((await topology(reader)).edges).toContainEqual({ id: drawn.json.id, from: gateway, to: coreSwitch, type: "CONNECTED_TO", kind: "MANUAL" });
+      }
+      expect(await prisma.infraRelationship.findUnique({ where: { id: String(drawn.json.id) } })).toMatchObject({ environmentId: prod, kind: "MANUAL", createdBy: `user:${userIds.operator}` });
+      const record = (await call("GET", env(prod, "/audit-log"), people.operator)).json as unknown as { action: string; actor: string; targetId: string }[];
+      expect(record).toContainEqual(expect.objectContaining({ action: "topology.link.create", actor: `user:${userIds.operator}`, targetId: drawn.json.id }));
+    });
+
+    it("a viewer changes nothing on the map, and no program does either — whatever it was allowed to propose", async () => {
+      const existing = (await topology(people.viewer)).edges.find((edge) => edge.kind === "MANUAL")!;
+      for (const refused of [people.viewer, program]) {
+        expect((await link(refused, coreSwitch, server)).status).toBe(403);
+        expect((await place(refused, { [gateway]: { x: 1, y: 2 } })).status).toBe(403);
+        expect((await call("DELETE", env(prod, `/topology/links/${existing.id}`), refused)).status).toBe(403);
+        expect((await call("DELETE", env(prod, "/topology/layout"), refused)).status).toBe(403);
+      }
+      // A program is told why: this is something a person does. It is not offered a proposal instead.
+      expect((await link(program, coreSwitch, server)).json).toMatchObject({ message: expect.stringMatching(/has to be done by a person/) });
+      const after = await topology(people.viewer);
+      expect(after.edges.filter((edge) => edge.kind === "MANUAL")).toEqual([existing]);
+      expect(after.layout.positions).toEqual({});
+    });
+
+    it("refuses a connection to itself, a second one between the same two, one that would loop, and a device from somewhere else", async () => {
+      expect((await link(people.operator, gateway, gateway)).status).toBe(400);
+      expect((await link(people.operator, gateway, coreSwitch)).status).toBe(409);
+      expect((await link(people.admin, coreSwitch, gateway)).status).toBe(409);
+
+      expect((await link(people.operator, coreSwitch, server)).status).toBe(201);
+      // gateway → switch → server. server → gateway would make the gateway hang off itself.
+      const loop = await link(people.operator, server, gateway);
+      expect(loop.status).toBe(409);
+      expect(loop.json).toMatchObject({ message: expect.stringMatching(/already hangs off/) });
+
+      // Another environment of the same organization, another organization's, and one that does not exist: all "not found".
+      for (const foreign of [inProd.labDevice, inTheirs.device, "no-such-device"]) {
+        expect((await link(people.owner, gateway, foreign)).status).toBe(404);
+        expect((await link(people.owner, foreign, gateway)).status).toBe(404);
+      }
+      // Nothing but the two devices is accepted: a caller does not get to say what kind of relationship it is.
+      expect((await call("POST", env(prod, "/topology/links"), people.operator, { fromDeviceId: gateway, toDeviceId: guest, kind: "VERIFIED" })).status).toBe(400);
+      expect((await topology(people.viewer)).edges.filter((edge) => edge.kind !== "MANUAL")).toEqual([]);
+    });
+
+    it("only what a person drew can be removed by a person — and only through its own environment", async () => {
+      // What a hypervisor would have reported: recorded by TRACE, not by anyone's hand.
+      const reported = await prisma.infraRelationship.create({ data: { environmentId: prod, fromDeviceId: server, toDeviceId: guest, type: "HOSTS", kind: "VERIFIED" } });
+      const refused = await call("DELETE", env(prod, `/topology/links/${reported.id}`), people.admin);
+      expect(refused.status).toBe(409);
+      expect(refused.json).toMatchObject({ message: expect.stringMatching(/recorded by TRACE/) });
+      expect(await prisma.infraRelationship.count({ where: { id: reported.id } })).toBe(1);
+
+      const drawn = (await topology(people.viewer)).edges.find((edge) => edge.from === coreSwitch && edge.to === server)!;
+      expect((await call("DELETE", env(lab, `/topology/links/${drawn.id}`), people.owner)).status).toBe(404);
+      expect((await call("DELETE", env(theirs, `/topology/links/${drawn.id}`), people.outsider)).status).toBe(404);
+      expect((await call("DELETE", env(prod, `/topology/links/${drawn.id}`), people.operator)).status).toBe(204);
+      expect((await call("DELETE", env(prod, `/topology/links/${drawn.id}`), people.operator)).status).toBe(404);
+
+      expect((await topology(people.viewer)).edges.map((edge) => `${edge.type} ${edge.kind}`).sort()).toEqual(["CONNECTED_TO MANUAL", "HOSTS VERIFIED"]);
+      const record = (await call("GET", env(prod, "/audit-log"), people.operator)).json as unknown as { action: string; targetId: string }[];
+      expect(record).toContainEqual(expect.objectContaining({ action: "topology.link.delete", targetId: drawn.id }));
+    });
+
+    it("keeps where devices are put: merged across people, in whole numbers, and only for devices of this environment", async () => {
+      expect((await place(people.operator, { [gateway]: { x: 10.6, y: -5.2 } })).json).toEqual({ positions: { [gateway]: { x: 11, y: -5 } } });
+      expect((await place(people.admin, { [coreSwitch]: { x: 300, y: 40 } })).json).toEqual({ positions: { [gateway]: { x: 11, y: -5 }, [coreSwitch]: { x: 300, y: 40 } } });
+      expect((await topology(people.viewer)).layout.positions).toEqual({ [gateway]: { x: 11, y: -5 }, [coreSwitch]: { x: 300, y: 40 } });
+      expect(await prisma.infraTopologyLayout.findUnique({ where: { environmentId: prod } })).toMatchObject({ updatedBy: `user:${userIds.admin}` });
+
+      // A device of another environment, or of nobody's: refused whole — the good half of the request is not kept either.
+      expect((await place(people.owner, { [server]: { x: 1, y: 1 }, [inProd.labDevice]: { x: 2, y: 2 } })).status).toBe(404);
+      expect((await place(people.owner, { [inTheirs.device]: { x: 2, y: 2 } })).status).toBe(404);
+      for (const junk of [{ [gateway]: { x: "1", y: 2 } }, { [gateway]: { x: 1 } }, { [gateway]: { x: 1e9, y: 0 } }, {}, [], "left a bit"]) {
+        expect((await place(people.operator, junk)).status).toBe(400);
+      }
+      expect((await topology(people.viewer)).layout.positions).toEqual({ [gateway]: { x: 11, y: -5 }, [coreSwitch]: { x: 300, y: 40 } });
+
+      // null gives a device back to the automatic layout; the other environment's map is its own.
+      expect((await place(people.operator, { [gateway]: null })).json).toEqual({ positions: { [coreSwitch]: { x: 300, y: 40 } } });
+      expect((await topology(people.owner, lab)).layout.positions).toEqual({});
+    });
+
+    it("a device that is removed takes its connections and its place with it; reset forgets every place", async () => {
+      expect((await place(people.operator, { [server]: { x: 7, y: 7 } })).status).toBe(200);
+      expect((await call("DELETE", env(prod, `/devices/${server}`), people.operator)).status).toBeLessThan(300);
+      const after = await topology(people.viewer);
+      expect(after.edges.filter((edge) => edge.from === server || edge.to === server)).toEqual([]);
+      expect(Object.keys(after.layout.positions)).toEqual([coreSwitch]);
+
+      expect((await call("DELETE", env(prod, "/topology/layout"), people.operator)).status).toBe(204);
+      expect((await topology(people.viewer)).layout.positions).toEqual({});
+      expect(await prisma.infraTopologyLayout.count({ where: { environmentId: prod } })).toBe(0);
+    });
+  });
+
   describe("what each person sees", () => {
     it("lists only the environments someone can see", async () => {
       const visible = async (who: keyof typeof people) => ((await call("GET", "/infra/environments", people[who])).json as unknown as { slug: string }[]).map((environment) => environment.slug).sort();

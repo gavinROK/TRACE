@@ -122,11 +122,14 @@ describe("TraceAuthService", () => {
       expect(prisma.traceSession.create).not.toHaveBeenCalled();
     });
 
+    // An address with no account is checked against a stand-in hash of the real, production cost — on purpose,
+    // so that it takes as long as a real one. Five of those take seconds on a busy machine: the time allowed
+    // here is for the machine, and says nothing about the lock.
     it("answers the same for an address with no account, so the lock does not reveal which addresses exist", async () => {
       prisma.traceUser.findUnique.mockResolvedValue(null);
       for (let attempt = 0; attempt < 5; attempt++) expect((await wrong()).getStatus()).toBe(401);
       expect((await wrong()).getStatus()).toBe(429);
-    });
+    }, 60_000);
 
     it("a correct password before the lock clears the count; other addresses are unaffected", async () => {
       prisma.traceUser.findUnique.mockResolvedValue({ id: "u1", passwordHash: await bcrypt.hash("correct-password", 4) });

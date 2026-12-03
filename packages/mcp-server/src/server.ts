@@ -56,7 +56,7 @@ export function createServer(client: TraceClient): McpServer {
 
   registerTool(
     "trace_get_topology",
-    "Get the device topology (nodes + verified/inferred relationship edges) for an environment.",
+    "Get the device topology for an environment: devices, and the relationships between them. Each relationship says where it came from — VERIFIED (read from a system that knows), INFERRED (concluded by TRACE) or MANUAL (drawn on the map by a person; not observed).",
     { environmentId: z.string() },
     async ({ environmentId }) => jsonResult(await guarded(() => client.getTopology(environmentId as string))),
   );

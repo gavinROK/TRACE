@@ -1,6 +1,6 @@
 # Known limitations
 
-What TRACE does not do, or does not do well, as of 0.12.0.
+What TRACE does not do, or does not do well, as of 0.13.0.
 
 ## What has and has not been verified
 
@@ -86,9 +86,15 @@ outside the project.
 
 - Dark theme only. Not designed for a phone.
 - No interface for security keys.
-- Topology shows what contains what (a hypervisor and its guests). It
-  does not draw network links, because discovery does not yet establish
-  them and TRACE does not invent them.
+- The only connections TRACE establishes itself are a hypervisor and
+  its guests. It does not read LLDP, CDP, switch tables or routes, so
+  how devices are wired is whatever a person draws on the map — shown as
+  drawn by a person, and not checked.
+- One layout per environment, shared by everyone: two people arranging
+  the map at once see each other's moves when the map is next read.
+  Which branches are folded is not remembered. Moving a device needs a
+  pointer; connecting devices does not.
+- A device with two uplinks has one place in the tree and a second line.
 - A device's page cannot be linked to directly.
 - An environment cannot be renamed or removed from the interface.
 - The topology groups devices by the first three numbers of their

@@ -45,6 +45,20 @@ describe("the demonstration network, as the classifier reads it", () => {
     expect(verdict("office-printer")).toMatchObject({ category: "PRINTER", confidenceLabel: "high" });
   });
 
+  it("draws its map as a person would: every uplink names a device that exists, and nothing hangs off itself", () => {
+    const uplinkOf = new Map(DEMO_DEVICES.map((device) => [device.name, device.uplink]));
+    for (const device of DEMO_DEVICES) {
+      if (device.uplink) expect(uplinkOf.has(device.uplink)).toBe(true);
+      const seen = new Set<string>();
+      for (let at: string | undefined = device.name; at; at = uplinkOf.get(at)) {
+        expect(seen.has(at)).toBe(false);
+        seen.add(at);
+      }
+    }
+    // One device is left off the map on purpose: a map with something still to place is the honest picture.
+    expect(DEMO_DEVICES.filter((device) => !device.uplink && !device.parent).map((device) => device.name)).toEqual(["gateway", "192.0.2.57"]);
+  });
+
   it("uses only addresses reserved for documentation, so nothing done to it reaches a real machine", () => {
     for (const device of DEMO_DEVICES) expect(device.address).toMatch(/^192\.0\.2\.\d{1,3}$/);
   });

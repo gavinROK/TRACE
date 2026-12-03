@@ -12,6 +12,8 @@ export interface DemoDevice {
   online: InfraOnlineState;
   protocols?: InfraManagementProtocol[];
   parent?: string;
+  /** What a person drew this device as plugged into on the map. Discovery establishes no such thing. */
+  uplink?: string;
   /** Set when a person, not discovery, said what kind of device this is. */
   setByPerson?: { category: InfraDeviceCategory };
   observed: Observation[];
@@ -28,6 +30,7 @@ export const DEMO_DEVICES: DemoDevice[] = [
   },
   {
     name: "core-switch",
+    uplink: "gateway",
     address: "192.0.2.2",
     online: "ONLINE",
     // Nothing it answers with says what it is. A person looked at it and said so.
@@ -36,6 +39,7 @@ export const DEMO_DEVICES: DemoDevice[] = [
   },
   {
     name: "pve1",
+    uplink: "core-switch",
     address: "192.0.2.10",
     online: "ONLINE",
     protocols: ["PROXMOX_API", "SSH"],
@@ -69,6 +73,7 @@ export const DEMO_DEVICES: DemoDevice[] = [
   {
     // A server that shares storage — which does not make it a NAS appliance.
     name: "tank",
+    uplink: "core-switch",
     address: "192.0.2.30",
     online: "ONLINE",
     protocols: ["SSH"],
@@ -81,12 +86,14 @@ export const DEMO_DEVICES: DemoDevice[] = [
   },
   {
     name: "diskstation",
+    uplink: "core-switch",
     address: "192.0.2.31",
     online: "ONLINE",
     observed: [{ source: "http", kind: "title", value: "Synology DiskStation - diskstation" }, { source: "mdns", kind: "hostname", value: "diskstation.local" }, { source: "mdns", kind: "service", value: "_smb._tcp" }, ...port(445, 5000, 5001)],
   },
   {
     name: "office-printer",
+    uplink: "core-switch",
     address: "192.0.2.40",
     online: "ONLINE",
     observed: [{ source: "mdns", kind: "service", value: "_ipp._tcp" }, { source: "mdns", kind: "hostname", value: "office-printer.local" }, ...port(80, 631, 9100)],

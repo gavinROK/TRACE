@@ -18,7 +18,7 @@ features that are not part of this repository; what is here stays MIT.
 
 ![The infrastructure list: what each device is, and how sure TRACE is](docs/screenshots/infrastructure.png)
 
-> **Status: 0.12.0, alpha.** Tested in containers and against real
+> **Status: 0.13.0, alpha.** Tested in containers and against real
 > PostgreSQL and SSH, and connected to a real Claude Desktop; **not yet
 > run on a production network, and not independently reviewed**. See
 > [where it stands](#where-it-stands) and
@@ -91,7 +91,7 @@ flowchart TB
 | ![Overview](docs/screenshots/overview.png) | ![A device: what it is, and why](docs/screenshots/device.png) |
 | ![People and access](docs/screenshots/people.png) | ![Attention: what is waiting on a person](docs/screenshots/attention.png) |
 
-![Topology: every device, grouped by network and by what it is](docs/screenshots/topology.png)
+![Topology: branches you can arrange — what hangs off what, with where each line came from](docs/screenshots/topology.png)
 
 Screenshots are of the demonstration network — invented devices on
 documentation addresses — taken from the running application by its
@@ -125,8 +125,9 @@ network — invented devices on documentation addresses:
 - Discovery within networks you authorize, and identification of what
   each device is with the evidence shown.
 - Inventory, health checks and recorded metrics over SSH and the
-  Proxmox API; a topology view (links are only drawn where TRACE has
-  evidence — today, a hypervisor and its guests).
+  Proxmox API; a topology you arrange — branches, devices you can move,
+  and connections you draw yourself, each line saying whether TRACE read
+  it from a device or a person drew it. TRACE never invents a link.
 - Commands and a curated set of administrative actions over SSH, with
   limits, cancellation and a full record.
 - Credentials encrypted at rest and presented only to a host identity a
@@ -149,7 +150,8 @@ network — invented devices on documentation addresses:
 
 - Permissions per device (access is per environment today).
 - Alerting on thresholds; long-term history.
-- Discovery through SNMP, LLDP or CDP, and network links in the topology.
+- Discovery through SNMP, LLDP or CDP — so the wiring between network
+  devices is what you draw, not what TRACE finds.
 - Windows and Docker as managed targets.
 - Single sign-on and account recovery.
 - MCP served over HTTP for remote connectors; a Windows installer for

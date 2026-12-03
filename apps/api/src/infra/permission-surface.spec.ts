@@ -27,6 +27,8 @@ DELETE infra/environments/:environmentId/access/:userId                         
 DELETE infra/environments/:environmentId/ai/conversations/:conversationId                     environment.read
 DELETE infra/environments/:environmentId/credentials/:credentialId                            credential.manage
 DELETE infra/environments/:environmentId/devices/:deviceId                                    device.manage
+DELETE infra/environments/:environmentId/topology/layout                                      device.manage
+DELETE infra/environments/:environmentId/topology/links/:relationshipId                       device.manage
 DELETE infra/environments/:environmentId/venya/session                                        integration.manage
 DELETE infra/organizations/:organizationId/clients/:clientId                                  organization:admin
 DELETE infra/organizations/:organizationId/invites/:inviteId                                  organization:admin
@@ -80,6 +82,7 @@ GET    infra/organizations/:organizationId/members                              
 GET    infra/plan                                                                             signed-in
 PATCH  infra/environments/:environmentId/ai/conversations/:conversationId                     environment.read
 PATCH  infra/environments/:environmentId/devices/:deviceId                                    device.manage
+PATCH  infra/environments/:environmentId/topology/layout                                      device.manage
 PATCH  infra/organizations/:organizationId/members/:userId                                    organization:admin
 POST   infra/ai/settings/api-key                                                              installation-admin
 POST   infra/ai/settings/model                                                                installation-admin
@@ -128,6 +131,7 @@ POST   infra/environments/:environmentId/discovery/proxmox/:hypervisorDeviceId  
 POST   infra/environments/:environmentId/discovery/scan                                       discovery.run
 POST   infra/environments/:environmentId/onboarding/:deviceId/verify                          credential.use
 POST   infra/environments/:environmentId/onboarding/configure                                 device.manage
+POST   infra/environments/:environmentId/topology/links                                       device.manage
 POST   infra/environments/:environmentId/venya/connect                                        integration.manage
 POST   infra/environments/:environmentId/venya/sync                                           integration.manage
 POST   infra/mcp/enroll                                                                       public
